@@ -22,7 +22,7 @@ session, so say plainly what was and wasn't seen in REAPER.
 - Imported songs (Guitar Pro) are played from the Library screen. They earn no XP. Never commit someone's Guitar Pro file.
 - Levels and imported songs play through Dexed, and their drums through MT Power Drum Kit. Built-in sounds are only the fallback.
   The synth is the only effect on its track: no JSFX beside it.
-- Everything happens in one window. Guitar Tab View is only the note editor.
+- Everything happens in one window. Guitar Tab View is only the note editor, and the Metal Drum Browser has its own window.
 - The app is under GPL version 3 (the player's choice). Third-party work in it keeps its own licence. `LICENSE` is there twice, also in
   the app folder, so that every install has it.
 - Don't read or copy code from A-intheCode/ReaperNotator. Its licence bars that.

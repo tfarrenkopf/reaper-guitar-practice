@@ -34,7 +34,7 @@ M.shapes = {
 local function shape(name, label, root, list)
   local notes = {}
   for str, fret in list:gmatch("(%d)/(%d+)") do notes[#notes+1] = {tonumber(str), tonumber(fret)} end
-  M.shapes[name] = {root=root, label=label, short=label:gsub("[ ,].*", ""), notes=notes}
+  M.shapes[name] = {root=root, label=label, short=label:gsub(" diminished", "dim"):gsub("[ ,].*", ""), notes=notes}
 end
 M.shape = shape
 

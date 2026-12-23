@@ -117,10 +117,22 @@ GUITAR PRO SONGS
 - The count-in takes one bar, so REAPER's own bar numbers are one ahead.
 
 METAL DRUMS
-- This button only shows if you have the Metal Drum Browser, which does not come with this app.
-- Metal drums on the title screen opens the Metal Drum Browser: intros, grooves, fills
-  and endings to drag onto a REAPER track. It is a script of its own, in REAPER's Scripts
-  folder. The same button closes it.
+- Metal drums on the title screen opens the Metal Drum Browser in a window of its own. It
+  has 292 patterns in 28 styles: intros, grooves, breakdowns, builds, fills and endings.
+  The same button closes it.
+- Pick a style on the left and a part along the top. The arrows by Time step through
+  time signatures. Typing searches every style.
+- Drag a pattern onto a track, double-click it, or press Add to track. It snaps to the
+  nearest bar line. Adding at the cursor moves the cursor on, so you can chain an intro,
+  a groove and a fill. Drag the right edge of an added item to loop it.
+- Drum kit puts MT Power Drum Kit on the selected track, or the built-in drums if you
+  don't have it.
+- Set time and Set tempo change the project to fit the pattern, then change it back.
+  Build a song from left to right. A change in the middle moves the bar lines after it.
+- 4 tracks puts kick, snare, toms and cymbals on tracks of their own.
+- Added patterns are normal MIDI items. Open one in REAPER to change its beat.
+- Another drum plugin? Change the note numbers in DRUM_MAP, near the top of
+  "Metal Drum Browser.lua".
 
 YOUR OWN SONG
 - In Rhythm level 8, pick Piece and press Record. When it ends, open Options and

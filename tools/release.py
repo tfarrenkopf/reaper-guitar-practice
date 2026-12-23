@@ -19,6 +19,8 @@ RAW = "https://raw.githubusercontent.com/tfarrenkopf/reaper-practice"
 APP = "Reaper Practice"
 NAME = "Reaper Guitar Practice"
 MAIN = NAME + ".lua"
+# These become actions in REAPER.
+ACTIONS = {MAIN, "Metal Drum Browser/Metal Drum Browser.lua"}
 ZIP = "Reaper-Guitar-Practice.zip"
 # Only for toolbar buttons from before the app was renamed. New players don't need a second script.
 NOT_IN_REAPACK = {"Practice Coach.lua"}
@@ -55,7 +57,7 @@ def main():
     # ReaPack puts these in REAPER's Scripts/Reaper Guitar Practice/Reaper Practice folder.
     sources = "\n".join(
         '        <source%s file=%s>%s</source>' % (
-            ' main="main"' if f == MAIN else "", quoteattr(f), escape(f"{RAW}/v{version}/{quote(APP + '/' + f)}"))
+            ' main="main"' if f in ACTIONS else "", quoteattr(f), escape(f"{RAW}/v{version}/{quote(APP + '/' + f)}"))
         for f in files if f not in NOT_IN_REAPACK)
     rtf = r"{\rtf1\ansi " + re.sub(r"([\\{}])", r"\\\1", about) + r"\par}"
     (out / "index.xml").write_text(f"""<?xml version="1.0" encoding="utf-8"?>
