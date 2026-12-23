@@ -18,6 +18,7 @@ session, so say plainly what was and wasn't seen in REAPER.
 - Notes: All is the default in every part, Recall included. Hiding notes is only ever the player's choice.
 - Every level is open from the start. Star 1 is for playing the piece to the end, stars 2 and 3 are clean passes at the goal tempo.
 - The player judges clean passes. The game does not listen to the guitar. Early/late timing feedback is an idea only: ask first.
+- The practice board is the player's own list. The app never moves a card by itself.
 - Imported songs (Guitar Pro) are played from the Library screen. They earn no XP. Never commit someone's Guitar Pro file.
 - Levels and imported songs play through Dexed, and their drums through MT Power Drum Kit. Built-in sounds are only the fallback.
   The synth is the only effect on its track: no JSFX beside it.

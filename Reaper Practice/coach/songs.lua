@@ -48,6 +48,7 @@ local function fitText(s, width)
   while #s > 1 and K.measure(s.."...") > width do s = s:sub(1, -2) end
   return s:gsub(" +$", "").."..."
 end
+U.fitText = fitText
 local function folderName(s)
   s = plain(s):gsub('[<>:"/\\|%?%*]', " "):gsub("%s+", " "):sub(1, 60):gsub("^[ %.]+", ""):gsub("[ %.]+$", "")
   local up = s:upper()
@@ -748,6 +749,17 @@ function U.enterList()
   resumed = true
 end
 
+-- For the practice board: reads the library, and finds a song in it.
+function U.ready()
+  if not B.job then B.refresh(true) end
+  B.settle()
+end
+function U.get(folder)
+  local song = B.get(folder)
+  if song and not song.artist then B.settle() end
+  return song
+end
+
 -- The screen where a genre or a type is picked. go gets the name, "-" for songs without a genre, or nil for all.
 local picking
 local function pick(what, list, now, go, all, from)
@@ -1197,7 +1209,7 @@ local function songs()
       K.rect(x+34+tw+K.measure(tostring(item.count)), ry+11, pw-48-tw-K.measure(tostring(item.count)), 1, {74,74,100})
     elseif item then
       shown = shown+1
-      local w = pw-120
+      local w = pw-188
       K.area("star"..shown, x+9, ry, 26, 21, function() setFavorite(item) end)
       K.icon(item.favorite and "star" or "staroff", x+14, ry+floor((21-select(2, K.iconSize("star")))/2))
       K.button("", x+40, ry, function() U.open(item.folder) end, {w=w, h=21, id="song"..shown})
@@ -1205,6 +1217,8 @@ local function songs()
       local tw = K.text(title, x+48, ry+6, "bone")
       if item.about ~= "" then K.text(fitText(item.about, w-tw-32), x+62+tw, ry+6, "quiet") end
       K.button("Edit", x+w+44, ry, function() editInfo(item.folder, item, "songs") end, {w=58, h=21, id="edit"..shown, sign="edit"})
+      K.button("Board", x+w+106, ry, function() E.board.askSong(item.folder, item.title) end,
+        {w=64, h=21, id="board"..shown, sign="board", on=E.board.hasSong(item.folder), color="gold"})
     end
   end
   if tip then tip() end
@@ -1329,6 +1343,7 @@ local function stage()
   local y = 6
   local bx = K.button("Library", x, y, function() if playing then E.stop() end U.enterList() end, {id="songs", sign="songs"})
   bx = K.button("Edit", bx, y, function() if playing then E.stop() end editInfo(cur.name, cur.info, "song") end, {id="edit", sign="edit"})
+  bx = E.board.button(E.board.hasSong(cur.name), bx, y, function() E.board.askSong(cur.name, cur.info.title) end)
   local tempo = s.tempos[1].bpm
   for _, m in ipairs(s.tempos) do if m.qn <= max(0, qn or from)+1e-6 then tempo = m.bpm end end
   local speed = rate()

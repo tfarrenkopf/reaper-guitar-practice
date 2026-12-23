@@ -31,6 +31,7 @@ local function start(level)
   pointAt(level)
   E.openWorkout(level)
 end
+E.startLevel = start
 local function resume()
   local l = lastLevel()
   if not l then go("map") return end
@@ -78,9 +79,10 @@ local function title()
   local l = lastLevel()
   local x, y, w = cx-110, floor(K.h*0.10)+ah+22, 220
   local streak = G.streakNow()
-  K.panel(x-10, y-10, w+20, 192, "gold")
+  K.panel(x-10, y-10, w+20, 217, "gold")
   local items = {
     {l and "Continue: "..short(l).." "..l.level or "Start playing", resume, "continue", "play", true},
+    {"Practice board", function() E.board.open() end, "board", "board"},
     {"Pick a level", function() if l then pointAt(l) end walk.x = nil go("map") end, "map", "levels"},
     {"Song library", function() E.songs.enterList() end, "songs", "songs"},
     {"Metal drums", openDrums, "drums", "drums"},
@@ -198,7 +200,8 @@ local function map()
     {w=right-6, h=30, on=true, color=world.color, id="start", sign="play"})
   local c = G.clean(l)
   K.text(c >= 2 and "Cleared" or c == 1 and "One clean run to go" or G.stars(l) == 1 and "Two clean runs to go" or "Not played yet",
-    sx+(right-6)/2, py+74, "quiet", nil, "center")
+    sx+(right-6)/2, py+72, "quiet", nil, "center")
+  K.button("Board", sx, py+87, function() E.board.askLevel(l) end, {w=right-6, id="board", sign="board", on=E.board.hasLevel(l), color="gold"})
   if not K.focus then K.focus = "start" end
 end
 
@@ -276,9 +279,10 @@ local function stage(cur)
   local x, right = 96, K.w-bw-8
   local y = 6
   local bx = K.button("Levels", x, y, function() if playing then E.stop() end pointAt(w) go("map") end, {id="map", sign="levels"})
+  bx = E.board.button(E.board.hasLevel(w), bx, y, function() E.board.askLevel(w) end)
   K.text(short(w).." "..w.level, bx+6, y+5, world.color)
   local nx = bx+14+K.measure(short(w).." "..w.level)
-  nx = nx+K.text(w.name, nx, y+5, "bone")+10
+  nx = nx+K.text(E.songs.fitText(w.name, right-54-nx), nx, y+5, "bone")+10
   if E.songs.pitch() ~= 0 then                            -- the page stays written in C standard
     local text = "For "..E.songs.tuningNow()
     if nx+K.measure(text) < right-54 then K.text(text, nx, y+5, "quiet") end
@@ -534,6 +538,7 @@ local function help()
     {"Recall, Learn, Build, Piece", "The four sections of a level. Recall repeats the last level. Learn is slow, with a guide guitar. Build repeats and gets faster. The Piece puts it all together."},
     {"Stars", "One for playing the Piece to the end, and one for each of two clean runs at the goal tempo. You are the judge: press Played it clean. The game can't hear you."},
     {"XP", "Points for playing: loops, more speed, Pieces and clean runs. They raise your rank."},
+    {"Practice board", "What you want to practice, what you are practicing, and what is done. Press Board on a level or song to add it. Drag cards to move them, click one to play it."},
     {"Song library", "Import Guitar Pro files and play along. Pick your part, loop a section, slow it down. Songs earn no XP."},
     {"The music", "Written an octave higher than it sounds, as usual for guitar, in C minor with three flats. Square bracket: down-stroke. V: up-stroke. P.M.: palm mute."},
     {"The neck", "Colored: play it now. White outline: next. Gold dots: every C. Gray dots: the other notes of this section."},
@@ -583,7 +588,7 @@ function X.draw()
   local s = ui.screen
   if s == "title" then title() elseif s == "map" then map() elseif s == "trophies" then trophies()
   elseif s == "options" then options() elseif s == "record" then E.rec.draw() elseif s == "tuning" then E.tuning.draw() elseif s == "help" then help()
-  elseif SONGS[s] then E.songs.draw(s)
+  elseif s == "board" then E.board.draw() elseif SONGS[s] then E.songs.draw(s)
   else
     stage(cur)
     if st.result then result(cur) end
@@ -605,10 +610,12 @@ function X.draw()
       end
     end
   end
+  E.board.drawAsk()
   banner()
 end
 
 function X.enter()
+  if E.board.asking() then local b = K.focused() if b then b.go() end return end
   if E.songs.enter() then return end
   local b = K.focused()
   if ui.screen == "stage" and not st.result then E.toggle()
@@ -616,6 +623,7 @@ function X.enter()
 end
 
 function X.key(ch)
+  if E.board.asking() then if ch == 27 then E.board.shut() end return end
   local s, cur = ui.screen, E.cur()
   if SONGS[s] then E.songs.key(ch) return end
   if ch == 27 then

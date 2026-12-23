@@ -515,6 +515,7 @@ songs = dofile(here.."coach"..sep.."songs.lua")(E, here.."coach"..sep, {addTrack
 E.songs = songs
 E.rec = dofile(here.."coach"..sep.."record.lua")(E, {addTrack=addTrack})
 E.tuning = dofile(here.."coach"..sep.."tuning.lua")(E)
+E.board = dofile(here.."coach"..sep.."board.lua")(E, here.."coach"..sep)
 local screens = dofile(here.."coach"..sep.."screens.lua")(E, here.."coach"..sep)
 
 local function saved(k, default) local v = r.GetExtState(EXT, k) return v == "" and default or v end
@@ -548,7 +549,7 @@ local function frame()
       ui.lastClick, ui.lastAt, K.focus = b.id, now, b.id
       if again then b.twice() else b.go() end
     end
-  elseif ch > 0 and songs.type(ch, letter) then           -- typing in a text field
+  elseif ch > 0 and not E.board.asking() and songs.type(ch, letter) then           -- typing in a text field
   elseif ch > 0 then
     if ch == KEYS.up then K.keys = true K.move(0, -1)
     elseif ch == KEYS.down then K.keys = true K.move(0, 1)

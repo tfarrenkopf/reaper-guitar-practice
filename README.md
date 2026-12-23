@@ -13,6 +13,8 @@ There are 29 metal-flavoured levels in C standard (C F Bb Eb G C), in four worko
 Every level shows standard notation, tab, the fretboard, chord boxes and a line on why each part is there.
 A band plays along, through Dexed and MT Power Drum Kit or small built-in synths. Current version: 2.11.0.
 
+A **practice board** keeps what you want to practice, what you are practicing and what is done, for levels and songs alike.
+
 Playing in another tuning? Set it under Options. Imported songs and the levels are then moved in pitch until their frets fit your
 guitar. **Pitch** moves the band up or down while it plays.
 

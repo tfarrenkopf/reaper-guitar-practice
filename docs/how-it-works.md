@@ -21,6 +21,7 @@ Everything the player needs is in `Reaper Practice/`.
 | `coach/screens.lua` | The game's screens: title, map, stage, trophies, options, help |
 | `Practice Coach.lua`, `coach/rename.lua` | The old name of the app: opens the new file, and renames a toolbar button from before |
 | `coach/record.lua` | Record and play: which track is armed, and the screen that asks |
+| `coach/board.lua` | The practice board: its columns, its file, and the question where a level or song goes |
 | `coach/tuning.lua` | The player's tuning: where it is kept, and the screen that sets it |
 | `coach/library.lua` | The library: its list of songs, search, copies, and importing whole folders |
 | `coach/import/describe.lua` | A song's name and description, from its folders, file name and music |
@@ -197,7 +198,8 @@ Settings that switch on a click have words only, and most say what they did in t
 
 Player data lives in REAPER's ExtState, section `PracticeCoach`: `xp`, `clean_*`, `piece_*`, `medal_*`, `window`, `dock`,
 `view`, `last`, `take`, `takepitch`, `tuning` and more. Projects carry `workout`, `level`, `version` and `clean` as project ExtState, and each track has a
-`P_EXT:PracticeCoach` role. Songs carry `song`, `songfile`, `songshift` and `songpart` instead of `workout` and `level`. Renaming a key or a workout's `key` loses the player's progress.
+`P_EXT:PracticeCoach` role. Songs carry `song`, `songfile`, `songshift` and `songpart` instead of `workout` and `level`. The practice board is in
+`Projects/practice board.txt`, not in ExtState; the top of `board.lua` explains its lines. Renaming a key or a workout's `key` loses the player's progress.
 
 Finishing loops or pieces while testing in someone's REAPER adds XP to their real score.
 
