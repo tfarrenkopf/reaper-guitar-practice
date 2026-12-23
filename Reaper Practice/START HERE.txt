@@ -1,6 +1,8 @@
 REAPER GUITAR PRACTICE - 29 levels in four workouts
 
 SET UP (once)
+If you installed this with ReaPack, skip steps 1 and 2: search for Reaper Guitar
+Practice in REAPER's action list and run it.
 1. Keep this whole folder together, somewhere permanent such as Documents.
 2. In REAPER: Actions > Show action list > New action > Load ReaScript.
    Pick "Reaper Guitar Practice.lua" in this folder, then run it.
@@ -44,9 +46,10 @@ READING THE MUSIC
 - Slashes in place of notes: play from memory, rhythm only.
 
 YOUR GUITAR
-- These are under Options. Guitar input: 1 or 2, matching the Focusrite socket the ToneX is in.
+- These are under Options. Guitar input: 1 or 2, matching the socket of your
+  audio interface that the guitar is in.
 - "Hear guitar through REAPER" starts Off, for people who use Direct Monitor on
-  the Focusrite. If you can't hear yourself, turn one of them on, not both.
+  their interface. If you can't hear yourself, turn one of them on, not both.
 
 PLAYING
 - Space starts and stops. Each section begins with four clicks.
@@ -114,6 +117,7 @@ GUITAR PRO SONGS
 - The count-in takes one bar, so REAPER's own bar numbers are one ahead.
 
 METAL DRUMS
+- This button only shows if you have the Metal Drum Browser, which does not come with this app.
 - Metal drums on the title screen opens the Metal Drum Browser: intros, grooves, fills
   and endings to drag onto a REAPER track. It is a script of its own, in REAPER's Scripts
   folder. The same button closes it.
@@ -123,6 +127,9 @@ YOUR OWN SONG
   press "Send to Lead 8".
 - In Lead level 8, open Options and press "Use it here". Your recording replaces the
   backing guitar in the piece.
+
+Reaper Guitar Practice is free software: GNU General Public License, version 3, without
+any warranty. See the file LICENSE. The parts below keep their own licences.
 
 Guitar Tab View is by SPRILL22, MIT licence. Its staff drawing was changed here.
 https://github.com/sprill22/reaper-guitar-tab-view

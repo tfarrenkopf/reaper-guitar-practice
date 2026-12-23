@@ -11,7 +11,7 @@ There are 29 metal-flavoured levels in C standard (C F Bb Eb G C), in four worko
 | The Observatory | Theory and jazz | Finding notes on the neck, seventh chords, chords of the key, drop 2 shapes, arpeggios. Three more levels are planned |
 
 Every level shows standard notation, tab, the fretboard, chord boxes and a line on why each part is there.
-A band plays along, through Dexed and MT Power Drum Kit or small built-in synths. Current version: 2.12.0.
+A band plays along, through Dexed and MT Power Drum Kit or small built-in synths. Current version: 2.13.0.
 
 A **practice board** keeps what you want to practice, what you are practicing and what is done, for levels and songs alike.
 
@@ -21,16 +21,39 @@ guitar. **Pitch** moves the band up or down while it plays.
 It also imports your own **Guitar Pro songs** (`.gp`, `.gpx`, `.gp5`, `.gp4`, `.gp3`). Each one becomes a REAPER project with a
 named track for every instrument, and opens in the same window with its sheet music, tab and fretboard.
 
-## Set up
+## Install
 
-You need REAPER. It was built and tried on REAPER 7.86 for Windows, and needs no extensions.
+You need [REAPER](https://www.reaper.fm/). The app was built and tried on REAPER 7.86 for Windows. Mac and Linux are untested.
+No songs come with it: the Library starts empty and is for your own Guitar Pro files.
 
-1. Clone or download this repo.
-2. In REAPER, choose **Actions > Show action list > New action > Load ReaScript** and pick
-   `Reaper Practice/Reaper Guitar Practice.lua`. Then run it.
-3. Optional: right-click an empty spot on the main toolbar, choose **Customize toolbar > Add**, and pick Reaper Guitar Practice.
-4. Choose **Pick a level**. The first time you open a level, it builds a REAPER project in `Reaper Practice/Projects/`
-   and copies its sound files into REAPER's `Effects/PracticeCoach` folder.
+### With ReaPack, which also brings updates
+
+1. Install [ReaPack](https://reapack.com/) if you don't have it, and restart REAPER.
+2. Choose **Extensions > ReaPack > Import repositories**, paste this address and press OK:
+
+   ```
+   https://github.com/tfarrenkopf/reaper-practice/releases/latest/download/index.xml
+   ```
+
+3. Choose **Extensions > ReaPack > Browse packages**, search for Reaper Guitar Practice, right-click it, choose **Install**, and
+   press **Apply**.
+4. Choose **Actions > Show action list**, search for Reaper Guitar Practice, and run it.
+
+### Without ReaPack
+
+1. Download [Reaper-Guitar-Practice.zip](https://github.com/tfarrenkopf/reaper-practice/releases/latest/download/Reaper-Guitar-Practice.zip)
+   and unpack it somewhere permanent, such as Documents.
+2. In REAPER, choose **Actions > Show action list > New action > Load ReaScript**, pick `Reaper Guitar Practice.lua` in that folder,
+   and run it.
+
+### First steps
+
+- For a button, right-click an empty spot on the main toolbar, choose **Customize toolbar > Add**, and pick Reaper Guitar Practice.
+- Is your guitar not in C standard? Set your tuning under **Options** first.
+- For better sounds, install the free plugins [Dexed](https://asb2m10.github.io/dexed/) and
+  [MT Power Drum Kit](https://www.powerdrumkit.com/). Without them, small built-in sounds play.
+- Choose **Pick a level**. The first time you open a level, it builds a REAPER project in the `Projects` folder next to the app
+  and copies its sound files into REAPER's `Effects/PracticeCoach` folder.
 
 Controls, reading the music and guitar input are explained in [START HERE.txt](Reaper%20Practice/START%20HERE.txt).
 
@@ -62,10 +85,12 @@ sound. After installing one, open the level or song again and it moves over by i
 
 ### Updating a copy you already use
 
-Close Reaper Guitar Practice, then copy the contents of `Reaper Practice/` over your installed folder. Keep its `Projects` folder:
+With ReaPack, choose **Extensions > ReaPack > Synchronize packages**. Your `Projects` folder stays.
+
+Without it, close Reaper Guitar Practice, then copy the contents of `Reaper Practice/` over your installed folder. Keep its `Projects` folder:
 your level projects and recordings are in there. XP, stars and medals are kept in REAPER's own settings, so they survive.
 
-`Projects/` and audio files are ignored by git, so your recordings are not uploaded.
+`Projects/` and audio files are ignored by git, and so are Guitar Pro files, so your recordings and songs are not uploaded.
 
 ## Working on it
 
@@ -73,7 +98,14 @@ your level projects and recordings are in there. XP, stars and medals are kept i
 - [CLAUDE.md](CLAUDE.md): what a new Claude conversation needs to know first.
 - `lua5.4 tools/check.lua`: checks every level and the song import without REAPER.
 - [tools/test/README.md](tools/test/README.md): plays every level against a stand-in for REAPER, and saves pictures of the screens.
+- `python3 tools/release.py`: builds the zip and the ReaPack index in `dist/`. GitHub does this by itself when a new version is merged.
 - [tools/art/README.md](tools/art/README.md): how to redraw the pixel art.
+
+## Licence
+
+Copyright (C) 2026 tfarrenkopf. Reaper Guitar Practice is free software under the [GNU General Public License, version 3](LICENSE),
+without any warranty. You may use, change and share it. Versions you share must come with their code, under the same licence.
+The third-party work below keeps its own licences.
 
 ## Third-party work
 

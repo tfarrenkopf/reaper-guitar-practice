@@ -23,6 +23,8 @@ session, so say plainly what was and wasn't seen in REAPER.
 - Levels and imported songs play through Dexed, and their drums through MT Power Drum Kit. Built-in sounds are only the fallback.
   The synth is the only effect on its track: no JSFX beside it.
 - Everything happens in one window. Guitar Tab View is only the note editor.
+- The app is under GPL version 3 (the player's choice). Third-party work in it keeps its own licence. `LICENSE` is there twice, also in
+  the app folder, so that every install has it.
 - Don't read or copy code from A-intheCode/ReaperNotator. Its licence bars that.
 
 ## Care
@@ -32,3 +34,5 @@ session, so say plainly what was and wasn't seen in REAPER.
 - Don't rename ExtState keys or workout keys: they hold the player's progress.
 - Keep the licence files, and never commit `Projects/` or recordings.
 - For a release, raise the version in both places at the top of `Reaper Guitar Practice.lua`, and in `README.md`.
+  Merging it to `main` publishes it: `.github/workflows/release.yml` makes the GitHub release that ReaPack and the zip download use.
+- Other people install this. Keep the player's own songs, names, folders and gear out of the repo and the app's texts.
