@@ -100,6 +100,11 @@ GUITAR PRO SONGS
 - To use your own amp or synth plugins, swap Dexed or the kit on that track.
 - The count-in takes one bar, so REAPER's own bar numbers are one ahead.
 
+METAL DRUMS
+- Metal drums on the title screen opens the Metal Drum Browser: intros, grooves, fills
+  and endings to drag onto a REAPER track. It is a script of its own, in REAPER's Scripts
+  folder. The same button closes it.
+
 YOUR OWN SONG
 - In Rhythm level 8, pick Piece and press Record. When it ends, open Options and
   press "Send to Lead 8".

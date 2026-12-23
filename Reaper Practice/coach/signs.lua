@@ -1,5 +1,16 @@
 -- Small one-color signs for buttons, ten by ten art pixels. pixel.lua draws them in the color of the words beside them.
 local S = {
+drums=[[
+#........#
+.#......#.
+..#....#..
+...####...
+.########.
+#........#
+##########
+##########
+##########
+.########.]],
 back=[[
 ..........
 ....##....

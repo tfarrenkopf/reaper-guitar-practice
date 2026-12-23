@@ -56,6 +56,15 @@ end
 
 ---------------------------------------------------------------- title
 
+-- The Metal Drum Browser is a script of its own. If it is open already, this closes it.
+local function openDrums()
+  local sep = package.config:sub(1,1)
+  local path = r.GetResourcePath()..sep.."Scripts"..sep.."Metal Drum Browser"..sep.."Metal Drum Browser.lua"
+  if not r.file_exists(path) then E.say("The Metal Drum Browser is not in REAPER's Scripts folder.") return end
+  local id = r.AddRemoveReaScript(true, 0, path, true)
+  if id and id > 0 then r.Main_OnCommand(id, 0) else E.say("The drums did not open. You can also find them under Insert in REAPER's menu.") end
+end
+
 local function title()
   K.scene(0, 0, 0, K.w, K.h, 360)
   local cx = floor(K.w/2)
@@ -68,11 +77,12 @@ local function title()
   local l = lastLevel()
   local x, y, w = cx-110, floor(K.h*0.10)+ah+22, 220
   local streak = G.streakNow()
-  K.panel(x-10, y-10, w+20, 167, "gold")
+  K.panel(x-10, y-10, w+20, 192, "gold")
   local items = {
     {l and "Continue: "..l.title:gsub("Dyads and triads", "Dyads").." "..l.level or "Start playing", resume, "continue", "play", true},
     {"Pick a level", function() if l then pointAt(l) end walk.x = nil go("map") end, "map", "levels"},
     {"Song library", function() E.songs.enterList() end, "songs", "songs"},
+    {"Metal drums", openDrums, "drums", "drums"},
     {"Trophies", function() go("trophies") end, "trophies", "trophy"},
     {"Options", function() ui.from = "title" go("options") end, "options", "options"},
     {"How to play", function() go("help") end, "help", "help"},
