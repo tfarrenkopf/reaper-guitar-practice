@@ -1,5 +1,6 @@
 desc:Practice Coach drums
 // 36 kick, 37 stick, 38 snare, 42 closed hat, 46 open hat, 49 crash, 51 ride
+// Imported songs also use the rest of the usual drum map: 41 to 50 toms, and close relatives of the above.
 slider1:-13<-60,0,0.5>Volume (dB)
 
 in_pin:none
@@ -13,8 +14,13 @@ memset(t, 0, 24);
 i = 0; loop(8, t[i] = 99; i += 1;);
 qn = 0;
 function slot(n) (
-  n == 36 ? 0 : n == 38 ? 1 : n == 42 ? 2 : n == 46 ? 3 : n == 49 ? 4 : n == 51 ? 5 : n == 37 ? 6 : 7;
+  n == 36 || n == 35 ? 0 : n == 38 || n == 40 || n == 39 ? 1 : n == 42 || n == 44 || n == 69 || n == 70 || n == 82 ? 2 :
+  n == 46 || n == 54 ? 3 : n == 49 || n == 57 || n == 52 || n == 55 ? 4 : n == 51 || n == 53 || n == 59 ? 5 :
+  n == 37 || n == 56 || n == 75 || n == 76 || n == 77 || n == 80 || n == 81 ? 6 : 7;
 );
+// Toms and hand drums share the last voice, tuned by the note.
+function tom(n) ( n == 41 ? 75 : n == 43 ? 90 : n == 45 ? 110 : n == 47 ? 130 : n == 48 ? 155 : n == 50 ? 185 : 230; );
+tomf = 110;
 function sq(f) instance(p) ( p += f/srate; p >= 1 ? p -= 1; p < 0.5 ? 1 : -1; );
 
 @slider
@@ -37,6 +43,7 @@ while (qi < qn && q_off[qi] <= bpos) (
   k = slot(q_note[qi]);
   t[k] = 0; a[k] = (q_vel[qi]/127)^1.5; ph[k] = 0;
   k == 2 ? a[3] = 0;
+  k == 7 ? tomf = tom(q_note[qi]);
   qi += 1;
 );
 bpos += 1;
@@ -59,6 +66,8 @@ o += a[4]*1.0*nc*exp(-t[4]*2.4);
 o += a[5]*0.8*(metal*0.4+nh*0.5)*exp(-t[5]*7);
 ph[6] += 1900*dt;
 o += a[6]*0.6*sin(2*$pi*ph[6])*exp(-t[6]*70);
+ph[7] += tomf*(1 + 0.7*exp(-t[7]*30))*dt;
+o += a[7]*0.9*(sin(2*$pi*ph[7])*exp(-t[7]*9) + 0.2*ns*exp(-t[7]*60));
 i = 0; loop(8, t[i] = min(99, t[i]+dt); i += 1;);
 o = max(-1.2, min(1.2, o));
 spl0 = spl1 = o*vol;

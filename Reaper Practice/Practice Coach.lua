@@ -1,11 +1,11 @@
 -- @description Practice Coach
--- @version 2.0.1
+-- @version 2.1.0
 -- @about
 --   Play-along guitar workouts in C standard, as a game in one window. Builds a
 --   REAPER project for each level, then shows the music, the neck and the reason
---   for each part.
+--   for each part. It also imports Guitar Pro songs.
 local r = reaper
-local VERSION = "2.0.1"
+local VERSION = "2.1.0"
 local TITLE = "Practice Coach"
 local EXT = "PracticeCoach"
 local here = debug.getinfo(1, "S").source:match("^@(.*[/\\])") or ""
@@ -20,7 +20,8 @@ local G = dofile(here.."coach"..sep.."progress.lua")(M, EXT)
 
 local ui = {mouse=0, status=nil, untilTime=0, screen="title"}
 local st = {section=1, notes="all", guide="auto", ramp=true, passes=0, view="stage"}
-local cur = {}            -- project, workout, tracks, items
+local cur = {}            -- project, workout or song, tracks, items
+local songs               -- the imported songs, set up once the window's tools exist
 
 local function say(text) ui.status, ui.untilTime = text, r.time_precise()+6 end
 
@@ -29,18 +30,32 @@ local function say(text) ui.status, ui.untilTime = text, r.time_precise()+6 end
 local function installSounds()
   local dir = r.GetResourcePath()..sep.."Effects"..sep..EXT
   r.RecursiveCreateDirectory(dir, 0)
-  for _, name in ipairs({"pc_guitar.jsfx", "pc_bass.jsfx", "pc_drums.jsfx"}) do
+  local function install(name, target, change)
     local f = io.open(here.."coach"..sep..name, "rb")
     if not f then return false, "Missing file: coach"..sep..name end
     local data = f:read("a") f:close()
-    local old = io.open(dir..sep..name, "rb")
+    if change then data = change(data) end
+    local old = io.open(dir..sep..target, "rb")
     local same = old and old:read("a") == data
     if old then old:close() end
     if not same then
-      local out = io.open(dir..sep..name, "wb")
+      local out = io.open(dir..sep..target, "wb")
       if not out then return false, "Could not write to "..dir end
       out:write(data) out:close()
     end
+    return true
+  end
+  for _, name in ipairs({"pc_guitar.jsfx", "pc_bass.jsfx", "pc_drums.jsfx"}) do
+    local ok, err = install(name, name)
+    if not ok then return false, err end
+  end
+  -- A slider set from Lua does not stick on a new effect, so every kind of instrument in a
+  -- song gets its own file, with that kind as the slider's default.
+  for kind, k in pairs(songs.soundKinds) do
+    local ok, err = install("pc_song.jsfx", songs.soundFile(kind), function(data)
+      return (data:gsub("desc:[^\r\n]*", "desc:Practice Coach "..k[2], 1):gsub("slider1:0<", "slider1:"..kind.."<", 1))
+    end)
+    if not ok then return false, err end
   end
   return true
 end
@@ -249,7 +264,15 @@ end
 local function attach()
   local proj = r.EnumProjects(-1, "")
   local key, level = identify(proj)
-  if cur.project == proj and cur.key == key and cur.level == level
+  local songfile = songs.identify(proj)
+  if songfile ~= "" then
+    if cur.project ~= proj or cur.songfile ~= songfile then
+      cur = songs.attach(proj)
+      st.result = nil
+    end
+    return
+  end
+  if cur.project == proj and not cur.songfile and cur.key == key and cur.level == level
     and (key == "" or r.ValidatePtr2(proj, cur.guide, "MediaTrack*")) then return end
   cur = {project=proj, key=key, level=level}
   for _, w in ipairs(M.workouts) do if w.key == key then cur.workout = w.levels[level] end end
@@ -412,6 +435,7 @@ local function useTake()
 end
 
 local function follow()
+  if cur.song then songs.follow() return end
   if not cur.workout then return end
   if cur.needSelect then cur.needSelect = nil selectView() setLoop() end
   local proj, sec, qn = cur.project, section(), nil
@@ -458,7 +482,7 @@ end
 local function openEditor()
   local path = here.."Guitar Tab View"..sep.."Guitar Tab View.lua"
   local id = r.AddRemoveReaScript(true, 0, path, true)
-  if id and id > 0 then r.Main_OnCommand(id, 0) if cur.workout then selectView() end
+  if id and id > 0 then r.Main_OnCommand(id, 0) if cur.workout then selectView() elseif cur.song then songs.selectPart() end
   else say("Could not load the note editor. Load it from the Actions list instead.") end
 end
 
@@ -466,6 +490,9 @@ local E = {M=M, S=S, G=G, K=K, page=page, st=st, ui=ui, EXT=EXT, say=say, cur=fu
   bpm=bpm, section=section, playing=playing, recording=recording, record=record, toggle=toggle, play=play, stop=stop,
   pickSection=pickSection, setTempo=setTempo, cleanPass=cleanPass, selectView=selectView, openWorkout=openWorkout,
   sendTake=sendTake, useTake=useTake, guideOn=guideOn, openEditor=openEditor}
+songs = dofile(here.."coach"..sep.."songs.lua")(E, here.."coach"..sep, {addTrack=addTrack, addSound=addSound,
+  addItem=addItem, addNote=addNote, installSounds=installSounds, version=VERSION})
+E.songs = songs
 local screens = dofile(here.."coach"..sep.."screens.lua")(E, here.."coach"..sep)
 
 local function saved(k, default) local v = r.GetExtState(EXT, k) return v == "" and default or v end
@@ -482,7 +509,7 @@ local function frame()
   lastTime = now
   attach()
   follow()
-  if cur.workout and playing() then G.playing(dt) end
+  if (cur.workout or cur.song) and playing() then G.playing(dt) end
   if gfx.mouse_x ~= ui.mx or gfx.mouse_y ~= ui.my then K.keys = false end
   ui.mx, ui.my = gfx.mouse_x, gfx.mouse_y
   K.begin(now, gfx.mouse_x, gfx.mouse_y)
@@ -506,6 +533,11 @@ local function frame()
       if b then (b.twice or b.go)() else screens.enter() end
     else screens.key(ch) end
   end
+  local dropped, path = gfx.getdropfile(0)                -- a Guitar Pro file dropped on the window
+  if dropped > 0 then
+    gfx.getdropfile(-1)
+    songs.offer(path)
+  end
   gfx.update()
   r.defer(frame)
 end
@@ -523,7 +555,7 @@ local function openWindow()
   gfx.init(TITLE, tonumber(w), tonumber(h), tonumber(saved("dock", "0")) or 0, tonumber(x), tonumber(y))
 end
 openWindow()
-if not page.load() then say("The music symbols are missing. Check that coach/glyphs.png is there.") end
+if not page.load() or not songs.load() then say("The music symbols are missing. Check that coach/glyphs.png and coach/symbols.png are there.") end
 if not K.load() then say("The pictures are missing. Check that the coach/art folder is there.") end
 r.atexit(function()
   if r.set_action_options then r.set_action_options(8) end

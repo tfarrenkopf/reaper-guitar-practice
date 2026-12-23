@@ -1,0 +1,170 @@
+desc:Practice Coach song
+// Plays one track of an imported song. Practice Coach saves a copy of this file for each
+// kind of instrument, with its own name and its own default for slider1.
+// Every MIDI channel has its own pitch wheel, with a range of twelve half-steps.
+// On the plucked kinds, notes with velocity 64 or lower are palm-muted, 40 or lower dead.
+slider1:0<0,7,1{Overdriven guitar,Clean guitar,Acoustic guitar,Bass,Keys,Organ,Strings,Lead}>Instrument
+slider2:60<0,100,1>Drive (overdriven guitar and bass)
+slider3:-18<-60,0,0.5>Volume (dB)
+
+in_pin:none
+out_pin:left
+out_pin:right
+
+@init
+NV = 16; BL = 8192; QMAX = 512;
+bufs = 0;
+v_on = NV*BL; v_len = v_on+NV; v_damp = v_len+NV; v_g = v_damp+NV; v_lp = v_g+NV;
+v_note = v_lp+NV; v_exc = v_note+NV; v_amp = v_exc+NV; v_age = v_amp+NV; v_nlp = v_age+NV;
+v_freq = v_nlp+NV; v_env = v_freq+NV; v_comp = v_env+NV; v_chan = v_comp+NV; v_bend = v_chan+NV;
+v_ph = v_bend+NV; v_ph2 = v_ph+NV; v_time = v_ph2+NV; v_gate = v_time+NV; v_col = v_gate+NV;
+c_bend = v_col+NV;
+q_off = c_bend+16; q_note = q_off+QMAX; q_vel = q_note+QMAX; q_chan = q_vel+QMAX;
+memset(v_on, 0, NV*20);
+i = 0; loop(16, c_bend[i] = 1; i += 1; );
+pos = 0; clock = 0; qn = 0;
+
+function sat(x) local(e) (
+  x = max(-9, min(9, x));
+  e = exp(2*x);
+  (e-1)/(e+1);
+);
+function decay(f, t60) ( 10^(-3/(f*t60)) );
+function note_off(n, ch) local(i) (
+  i = 0;
+  loop(NV,
+    v_on[i] && v_note[i] == n && v_chan[i] == ch && v_gate[i] ? (
+      kind < 4 ? ( v_g[i] = min(v_g[i], decay(v_freq[i], 0.09)); );
+      v_gate[i] = 0;
+    );
+    i += 1;
+  );
+);
+function note_on(n, vel, ch) local(i, best, f, mute, dead, d, ring) (
+  note_off(n, ch);
+  best = 0; i = 0;
+  loop(NV,
+    !v_on[i] ? ( v_on[best] ? (best = i;); ) : ( v_on[best] && v_age[i] < v_age[best] ? (best = i;); );
+    i += 1;
+  );
+  i = best;
+  f = 440*2^((n-69)/12);
+  mute = kind < 4 && vel <= 64;
+  dead = kind < 4 && vel <= 40;
+  d = dead ? 0.9 : mute ? 0.72 : kind == 3 ? 0.3 : kind == 2 ? 0.12 : 0.2;
+  ring = dead ? 0.05 : mute ? 0.28 : kind == 3 ? 5 : kind == 2 ? 4 : kind == 1 ? 5 : 7;
+  kind < 4 ? memset(bufs+i*BL, 0, BL);
+  v_on[i] = 1; v_note[i] = n; v_freq[i] = f; v_damp[i] = d;
+  v_g[i] = decay(f, ring);
+  v_len[i] = srate/f; v_comp[i] = d/(1-d);
+  v_lp[i] = 0; v_nlp[i] = 0; v_env[i] = kind < 4 ? 1 : 0;
+  v_exc[i] = floor(srate/f);
+  v_amp[i] = mute ? 0.55+vel*0.005 : vel/127;
+  v_chan[i] = ch; v_bend[i] = c_bend[ch];
+  v_ph[i] = 0; v_ph2[i] = 0.37; v_time[i] = 0; v_gate[i] = 1; v_col[i] = 0;
+  clock += 1; v_age[i] = clock;
+);
+// Which kind plays a General MIDI program.
+function kind_of(p) (
+  (p == 24) || (p == 25) || (p == 46) || (p >= 104 && p <= 107) ? 2 :
+  (p >= 26 && p <= 28) || (p == 31) ? 1 :
+  (p == 29) || (p == 30) ? 0 :
+  (p >= 32 && p <= 39) ? 3 :
+  (p >= 16 && p <= 23) ? 5 :
+  (p >= 40 && p <= 55 && p != 45 && p != 47) || (p >= 88 && p <= 95) ? 6 :
+  (p >= 56 && p <= 87) ? 7 : 4;
+);
+function tune() (
+  drive = kind == 3 ? 1.5+slider2*0.05 : 2+slider2*0.6;
+  hpa = exp(-2*$pi*(kind == 3 ? 25 : kind < 3 ? 100 : 20)/srate);
+  lpa = 1-exp(-2*$pi*(kind == 3 ? 2200 : kind == 0 ? 4200 : kind == 1 ? 5200 : 9000)/srate);
+  hpb = exp(-2*$pi*(kind == 3 ? 25 : kind < 3 ? 70 : 20)/srate);
+);
+
+@slider
+vol = 10^(slider3/20);
+kind = slider1;
+tune();
+
+@block
+qn = 0; qi = 0; bpos = 0;
+while (midirecv(mo, m1, m2, m3)) (
+  st = m1 & 0xF0; ch = m1 & 0x0F;
+  ((st == 0x90 || st == 0x80) && qn < QMAX) ? (
+    q_off[qn] = mo; q_note[qn] = m2; q_vel[qn] = st == 0x90 ? m3 : 0; q_chan[qn] = ch; qn += 1;
+  );
+  (st == 0xE0 && qn < QMAX) ? (
+    q_off[qn] = mo; q_note[qn] = -1; q_vel[qn] = 2^((m3*128+m2-8192)/8192); q_chan[qn] = ch; qn += 1;
+  );
+  (st == 0xC0 && kind_of(m2) != kind) ? (
+    i = 0; loop(NV, v_on[i] = 0; i += 1; );
+    kind = kind_of(m2); tune();
+  );
+  (st == 0xB0 && (m2 == 123 || m2 == 120)) ? (
+    i = 0; loop(NV, v_g[i] = min(v_g[i], 0.5); v_gate[i] = 0; i += 1; );
+  );
+  midisend(mo, m1, m2, m3);
+);
+
+@sample
+while (qi < qn && q_off[qi] <= bpos) (
+  q_note[qi] < 0 ? ( c_bend[q_chan[qi]] = q_vel[qi]; ) :
+  q_vel[qi] > 0 ? note_on(q_note[qi], q_vel[qi], q_chan[qi]) : note_off(q_note[qi], q_chan[qi]);
+  qi += 1;
+);
+bpos += 1;
+
+mix = 0; i = 0;
+loop(NV,
+  v_on[i] ? (
+    v_gate[i] ? ( v_bend[i] += (c_bend[v_chan[i]]-v_bend[i])*0.004; );
+    kind < 4 ? (
+      b = bufs+i*BL;
+      rp = pos - max(2, min(BL-4, v_len[i]/v_bend[i] - v_comp[i])); rp < 0 ? rp += BL;
+      r0 = floor(rp); fr = rp-r0; r1 = r0+1; r1 >= BL ? r1 = 0;
+      y = b[r0]*(1-fr) + b[r1]*fr;
+      v_lp[i] = y*(1-v_damp[i]) + v_lp[i]*v_damp[i];
+      x = v_lp[i]*v_g[i];
+      v_exc[i] > 0 ? (
+        v_nlp[i] += (kind == 2 ? 0.7 : 0.45)*((rand(2)-1) - v_nlp[i]);
+        x += v_nlp[i]*v_amp[i];
+        v_exc[i] -= 1;
+      );
+      b[pos] = x;
+      mix += x;
+      v_env[i] = max(abs(x), v_env[i]*0.9995);
+      v_env[i] < 0.0004 ? v_on[i] = 0;
+    ) : (
+      dp = v_freq[i]*v_bend[i]/srate;
+      v_ph[i] += dp; v_ph[i] >= 1 ? v_ph[i] -= 1;
+      v_ph2[i] += dp*1.006; v_ph2[i] >= 1 ? v_ph2[i] -= 1;
+      v_time[i] += 1/srate;
+      w = 2*$pi*v_ph[i];
+      rise = kind == 6 ? 0.09 : kind == 7 ? 0.02 : 0.003;
+      goal = v_gate[i] ? (kind == 4 ? exp(-v_time[i]*1.6) : 1) : 0;
+      v_env[i] += (goal-v_env[i])*(1-exp(-1/(srate*(v_gate[i] ? rise : kind == 6 ? 0.15 : 0.05))));
+      kind == 4 ? ( x = sin(w + 1.6*exp(-v_time[i]*5)*sin(w)) + 0.25*sin(2*w)*exp(-v_time[i]*3); ) :
+      kind == 5 ? ( x = 0.6*(sin(w) + 0.6*sin(2*w) + 0.4*sin(3*w) + 0.25*sin(4*w)); ) :
+      (
+        x = v_ph[i] + v_ph2[i] - 1;
+        cut = min(0.9, (kind == 6 ? 5 : 8)*dp*2*$pi);
+        v_lp[i] += cut*(x-v_lp[i]);
+        v_col[i] += cut*(v_lp[i]-v_col[i]);
+        x = v_col[i];
+      );
+      mix += x*v_env[i]*v_amp[i];
+      !v_gate[i] && v_env[i] < 0.0004 ? v_on[i] = 0;
+    );
+  );
+  i += 1;
+);
+pos += 1; pos >= BL ? pos = 0;
+
+h1 = hpa*(h1 + mix - h1x); h1x = mix;
+kind == 0 ? ( s = sat((sat(h1*drive*0.5) + 0.08)*2.2) - 0.174; ) :
+kind == 3 ? ( s = sat(h1*drive*0.5)*1.6 + mix*1.6; ) :
+kind < 3 ? ( s = sat(h1*0.9)*4; ) :
+( s = sat(h1*0.35)*2; );
+c1 += lpa*(s-c1); c2 += lpa*(c1-c2); c3 += lpa*(c2-c3);
+h2 = hpb*(h2 + c3 - h2x); h2x = c3;
+spl0 = spl1 = h2*vol;

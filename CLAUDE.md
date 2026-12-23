@@ -1,6 +1,6 @@
 # Practice Coach
 
-Play-along guitar workouts for REAPER: Lua ReaScript plus three JSFX synths, no build step. The app is the
+Play-along guitar workouts for REAPER: Lua ReaScript plus small JSFX synths, no build step. The app is the
 `Reaper Practice/` folder. Read `docs/how-it-works.md` before changing code or levels.
 
 ## Check
@@ -17,6 +17,7 @@ session, so say plainly what was and wasn't seen in REAPER.
 - Notes: All is the default in every part, Recall included. Hiding notes is only ever the player's choice.
 - Every level is open from the start. Star 1 is for playing the piece to the end, stars 2 and 3 are clean passes at the goal tempo.
 - The player judges clean passes. The game does not listen to the guitar. Early/late timing feedback is an idea only: ask first.
+- Imported songs (Guitar Pro) are played from the Songs screen. They earn no XP. Never commit someone's Guitar Pro file.
 - Everything happens in one window. Guitar Tab View is only the note editor.
 - Don't read or copy code from A-intheCode/ReaperNotator. Its licence bars that.
 

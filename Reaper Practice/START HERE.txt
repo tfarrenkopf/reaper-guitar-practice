@@ -8,7 +8,7 @@ SET UP (once)
    toolbar > Add, and choose Practice Coach. One click opens the window, the
    next closes it.
 3. Choose Pick a lesson. The first time you start a level, it builds a project
-   for it and saves it in the Projects folder here. It also copies three small
+   for it and saves it in the Projects folder here. It also copies small
    sound files into REAPER's Effects/PracticeCoach folder.
 
 THE GAME
@@ -52,6 +52,25 @@ PLAYING
 - Clean pass: press it after a clean run at the target tempo. Two in a row and
   you are ready for the next level.
 - To record yourself, pick Piece and press Rec.
+
+GUITAR PRO SONGS
+- Choose Songs > Import, or drop a file on the window. It takes .gp, .gpx, .gp5,
+  .gp4 and .gp3.
+- Click the track you want to practice. If its frets fit your guitar at another
+  pitch, "My tuning" moves the whole band to C standard. "Original pitch"
+  leaves the song where it was written.
+- Build it makes a REAPER project: one named track per instrument, on its own
+  MIDI channel, with a sound, the tempo map and a region for each section. It
+  stays in the Songs list. Importing the same file again opens the same project.
+- < and > step through the sections. Click the name for the whole song.
+- -5 and +5 change the speed in percent. With Speed up on, each loop adds 5
+  percent until full speed.
+- Part changes the track on the page. Part's sound turns that track off, so you
+  can play it yourself.
+- Keys: Space play or stop, 1 to 9 pick a section, 0 whole song, < and > step,
+  - and + speed, L loop, P part, M its sound, N notes, V view, Esc back.
+- To use your own amp or synth plugins, swap the effect on that track in REAPER.
+- The count-in takes one bar, so REAPER's own bar numbers are one ahead.
 
 YOUR OWN SONG
 - In Rhythm level 8, pick Piece and press Rec. When it ends, open More and press

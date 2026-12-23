@@ -1,5 +1,6 @@
 -- Checks every level without REAPER: all code parses, all bars compile, every bar
 -- can be engraved, and each bar's written notes and rests add up to its length.
+-- Also imports a small made-up Guitar Pro song.
 -- Run from the top of the repo:  lua5.4 tools/check.lua
 local app = "Reaper Practice/"
 local problems = 0
@@ -7,7 +8,8 @@ local function problem(...) problems = problems+1 print("PROBLEM: "..string.form
 
 for _, name in ipairs({"Practice Coach", "Guitar Tab View/Guitar Tab View", "coach/dyads", "coach/glyphs", "coach/ink",
   "coach/lead", "coach/level1", "coach/levels", "coach/neck", "coach/page", "coach/pixel", "coach/progress",
-  "coach/rhythm", "coach/score", "coach/screens", "coach/staff", "coach/worlds", "coach/art/art"}) do
+  "coach/rhythm", "coach/score", "coach/screens", "coach/songpage", "coach/songs", "coach/staff", "coach/symbols", "coach/worlds",
+  "coach/import/binary", "coach/import/container", "coach/import/gpif", "coach/import/project", "coach/import/song", "coach/art/art"}) do
   local ok, err = loadfile(app..name..".lua")
   if not ok then problem("%s", err) end
 end
@@ -45,5 +47,37 @@ for _, w in ipairs(M.workouts) do
     end
   end
 end
+
+-- One guitar in drop D, a bar of 4/4 played twice and a bar of 3/4: low D, a fifth on it, a rest.
+local function property(name, inner) return '<Property name="'..name..'">'..inner..'</Property>' end
+local function note(id, string, fret)
+  return '<Note id="'..id..'"><Properties>'..property("String", "<String>"..string.."</String>")..property("Fret", "<Fret>"..fret.."</Fret>").."</Properties></Note>"
+end
+local xml = '<?xml version="1.0"?><GPIF><GPVersion>7</GPVersion><Score><Title>Check</Title><Artist>Nobody</Artist></Score>'
+  ..'<MasterTrack><Tracks>0</Tracks><Automations><Automation><Type>Tempo</Type><Linear>false</Linear><Bar>0</Bar><Position>0</Position><Value>90 2</Value></Automation></Automations></MasterTrack>'
+  ..'<Tracks><Track id="0"><Name>Riff</Name><Properties>'..property("Tuning", "<Pitches>38 45 50 55 59 64</Pitches>")..'</Properties></Track></Tracks>'
+  ..'<MasterBars><MasterBar><Key><AccidentalCount>-1</AccidentalCount><Mode>Minor</Mode></Key><Time>4/4</Time><Section><Letter></Letter><Text>Verse</Text></Section><Repeat start="true" end="true" count="2"/><Bars>0</Bars></MasterBar>'
+  ..'<MasterBar><Key><AccidentalCount>-1</AccidentalCount><Mode>Minor</Mode></Key><Time>3/4</Time><Section><Letter></Letter><Text>End</Text></Section><Bars>1</Bars></MasterBar></MasterBars>'
+  ..'<Bars><Bar id="0"><Clef>G2</Clef><Voices>0 -1 -1 -1</Voices></Bar><Bar id="1"><Clef>G2</Clef><Voices>1 -1 -1 -1</Voices></Bar></Bars>'
+  ..'<Voices><Voice id="0"><Beats>0 1</Beats></Voice><Voice id="1"><Beats>1 2</Beats></Voice></Voices>'
+  ..'<Beats><Beat id="0"><Rhythm ref="0"/><Notes>0</Notes></Beat><Beat id="1"><Rhythm ref="0"/><Notes>0 1</Notes></Beat><Beat id="2"><Rhythm ref="1"/></Beat></Beats>'
+  ..'<Notes>'..note(0, 0, 0)..note(1, 1, 0)..'</Notes>'
+  ..'<Rhythms><Rhythm id="0"><NoteValue>Half</NoteValue></Rhythm><Rhythm id="1"><NoteValue>Quarter</NoteValue></Rhythm></Rhythms></GPIF>'
+local good, err = pcall(function()
+  local L = dofile(app.."coach/import/song.lua")
+  local raw = assert(L.read(xml))
+  local shift, low = L.fit(raw.tracks[1])
+  assert(shift == -4 and low == 34, "drop D should move down four half-steps, with a low Bb")
+  local song = L.build(raw, {shift=shift})
+  assert(#song.bars == 3 and song.length == 11, "the repeat should be written out")
+  assert(song.tempos[1].bpm == 90 and song.sections[1].title == "Verse", "tempo or section")
+  local pitches = {}
+  for _, n in ipairs(song.tracks[1].notes) do pitches[#pitches+1] = n.pitch end
+  table.sort(pitches)
+  assert(table.concat(pitches, " ") == "34 34 34 34 34 41 41 41", "pitches: "..table.concat(pitches, " "))
+  gfx = setmetatable({x=0, y=0, measurestr=function(s) return #s*7, 14 end}, {__index=function() return function() return 1 end end})
+  dofile(app.."coach/songpage.lua")(app.."coach/", S).draw({song=song, track=song.tracks[1], bar=1}, 0, 0, 1200, 400)
+end)
+if not good then problem("song import: %s", err) end
 print(string.format("%d levels, %d bars, %d problems", levels, bars, problems))
 os.exit(problems == 0)

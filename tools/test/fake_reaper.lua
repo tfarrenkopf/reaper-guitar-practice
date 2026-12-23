@@ -102,6 +102,37 @@ api.PCM_Source_CreateFromFile=function(f) return f end
 api.my_getViewport=function() return 0,0,3440,1400 end
 local realdo=dofile
 dofile=function(p) local v=realdo(p) if p:match("pixel.lua$") then return function(h) K=v(h) return K end elseif p:match("progress.lua$") then return function(a,b) G=v(a,b) return G end end return v end
+
+-- song additions
+local function tl(p,q) local t=0 local mk=p.map if not mk or #mk==0 then return q*60/p.bpm end
+  local i=1 while mk[i+1] and mk[i+1].q<=q+1e-9 do i=i+1 end return mk[i].t+(q-mk[i].q)*60/mk[i].bpm end
+api.TimeMap2_QNToTime=tl
+api.TimeMap2_timeToQN=function(p,t) local mk=p.map if not mk or #mk==0 then return t*p.bpm/60 end
+  local i=1 while mk[i+1] and mk[i+1].t<=t+1e-9 do i=i+1 end return mk[i].q+(t-mk[i].t)*mk[i].bpm/60 end
+local oldm=api.SetTempoTimeSigMarker
+api.SetTempoTimeSigMarker=function(p,i,t,m,b,bpm,n,d,l) assert(bpm>0 and n==math.floor(n)) if i==-1 then p.map=p.map or {} assert(#p.map==0 or t>p.map[#p.map].t,"marker order") local q=api.TimeMap2_timeToQN(p,t) p.map[#p.map+1]={t=t,q=q,bpm=bpm,n=n,d=d} end return oldm(p,i,t,m,b,bpm,n,d) end
+api.CreateNewMIDIItemInProj=function(t,a,b) local it={v={},sel=false,a=api.TimeMap2_timeToQN(curp,a),b=api.TimeMap2_timeToQN(curp,b),take={s={},notes={},cc={},txt={}}} t.items[#t.items+1]=it return it end
+api.MIDI_InsertNote=function(t,s,m,a,b,c,p,v) assert(math.type(a)=="integer" and math.type(b)=="integer" and b>a and math.type(p)=="integer" and p>=0 and p<128 and c>=0 and c<16 and v>0 and v<128) t.notes[#t.notes+1]={a,b,p,v,c} end
+api.MIDI_InsertCC=function(t,_,_,a,m,c,l,h) assert(math.type(a)=="integer" and c>=0 and c<16 and l<128 and h<128 and l>=0 and h>=0 and math.type(l)=="integer") t.cc=t.cc or {} t.cc[#t.cc+1]={a,m,c,l,h} end
+api.MIDI_InsertTextSysexEvt=function(t,_,_,a,k,x) assert(math.type(a)=="integer") t.txt[#t.txt+1]={a,k,x} return true end
+api.GetSetProjectInfo_String=function(p,k,v,set) p.info=p.info or {} if set then p.info[k]=v end return true,p.info[k] end
+api.SetTrackMIDINoteNameEx=function() return true end
+api.Master_GetPlayRate=function(p) return p.rate or 1 end
+api.CSurf_OnPlayRateChange=function(v) curp.rate=v end
+api.APIExists=function() return false end
+api.GetUserFileNameForRead=function() return PICK~=nil,PICK or "" end
+api.SetEditCurPos2=function(p,t) p.cursor=api.TimeMap2_timeToQN(p,t) end
+api.GetPlayPositionEx=function(p) return tl(p,p.pos) end
+api.AddProjectMarker2=function(p,_,a,b,n) p.regions[#p.regions+1]={api.TimeMap2_timeToQN(p,a),api.TimeMap2_timeToQN(p,b),n} end
+api.GetSet_LoopTimeRange2=function(p,set,_,a,b) if set then p.loop={api.TimeMap2_timeToQN(p,a),api.TimeMap2_timeToQN(p,b)} end end
+local function ls(d,ty) local o={} local h=io.popen('find "'..d..'" -mindepth 1 -maxdepth 1 -type '..ty..' -printf "%f\\n" 2>/dev/null | sort') for l in h:lines() do o[#o+1]=l end h:close() return o end
+api.EnumerateSubdirectories=function(d,i) if i<0 then return end return ls(d,"d")[i+1] end
+api.EnumerateFiles=function(d,i) if i<0 then return end return ls(d,"f")[i+1] end
+api.Main_SaveProjectEx=function(p,f) p.name=f local h=assert(io.open(f,"w")) h:write("x") h:close() end
+api.Main_openProject=function(f) curp.name=f:gsub("^noprompt:","") for _,q in ipairs(SAVED or {}) do if q.name==curp.name then for k,v in pairs(q) do curp[k]=v end end end end
+api.GetMediaItemInfo_Value=function(i,k) return i.v[k] end
+DROP=nil function g.getdropfile(i) if i==-1 then DROP=nil return 0 end if DROP then return 1,DROP end return 0 end
+PROJS=projs
 realdo(SRC.."/Practice Coach.lua")
 EXIT=function() ex() end
 
