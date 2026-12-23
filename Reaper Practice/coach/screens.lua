@@ -58,11 +58,9 @@ end
 
 ---------------------------------------------------------------- title
 
--- The Metal Drum Browser is a script of its own, which most players don't have. Its button only shows
--- when it is there. If it is open already, the button closes it.
+-- The Metal Drum Browser is a script of its own, with its own window. If it is open already, this closes it.
 local sep = package.config:sub(1,1)
-local drums = r.GetResourcePath()..sep.."Scripts"..sep.."Metal Drum Browser"..sep.."Metal Drum Browser.lua"
-local hasDrums = r.file_exists(drums)
+local drums = here:gsub("coach[/\\]$", "").."Metal Drum Browser"..sep.."Metal Drum Browser.lua"
 local function openDrums()
   local id = r.AddRemoveReaScript(true, 0, drums, true)
   if id and id > 0 then r.Main_OnCommand(id, 0) else E.say("The drums did not open. You can also find them under Insert in REAPER's menu.") end
@@ -85,11 +83,11 @@ local function title()
     {"Practice board", function() E.board.open() end, "board", "board"},
     {"Pick a level", function() if l then pointAt(l) end walk.x = nil go("map") end, "map", "levels"},
     {"Song library", function() E.songs.enterList() end, "songs", "songs"},
+    {"Metal drums", openDrums, "drums", "drums"},
     {"Trophies", function() go("trophies") end, "trophies", "trophy"},
     {"Options", function() ui.from = "title" go("options") end, "options", "options"},
     {"How to play", function() go("help") end, "help", "help"},
   }
-  if hasDrums then table.insert(items, 5, {"Metal drums", openDrums, "drums", "drums"}) end
   K.panel(x-10, y-10, w+20, #items*25+17, "gold")
   if not K.focus then K.focus = "continue" end
   for i, it in ipairs(items) do

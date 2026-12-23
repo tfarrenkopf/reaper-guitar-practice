@@ -1,22 +1,20 @@
 # Reaper Guitar Practice
 
-A free play-along guitar practice game that runs inside [REAPER](https://www.reaper.fm/). Pick a level or one of your own Guitar Pro
-songs, and a full band with drums and bass plays along while the sheet music, tab and fretboard follow in one window.
+**Learn, play along and record, all inside [REAPER](https://www.reaper.fm/).** A free guitar practice game with a metal heart.
+
+- **Play along with built-in lessons** in rhythm, chords, lead, and theory and jazz. There are 29, and a band backs you.
+- **Bring your own Guitar Pro files.** Each part gets its own track and instrument automatically.
+- **Record yourself quickly.** Press Record and play, with your guitar track already picked.
+- **Build your own beats** with the metal drums. Pick from 292 patterns, drop them into your project and change them as you like.
+- **See what you're playing and why,** with sheet music, tab and a fretboard.
 
 ![The title screen](docs/pictures/title.png)
 
-- **29 levels in four workouts**, from palm mutes to jazz chords, in a metal style
-- **A band on every level**: drums, bass and a guide guitar, through two free plugins or the sounds that are built in
-- **Your own Guitar Pro songs**, each turned into a REAPER project with a track for every instrument, drums included
-- **Standard notation, tab, fretboard and chord boxes**, with a line on why each part is there
-- **Your tuning**: levels and songs move in pitch to fit your guitar
-- **A practice board, stars, ranks and trophies** to keep you going
-
-[**Install it**](#install) | [The free sounds](#the-sounds-dexed-and-mt-power-drum-kit) | Current version: 2.13.1
+[**Install it**](#install) | [The free sounds](#the-sounds-dexed-and-mt-power-drum-kit) | Current version: 2.14.0
 
 ## What it does
 
-### 29 levels that build on each other
+### 29 lessons that build on each other
 
 ![The map of the Rhythm workout](docs/pictures/map.png)
 
@@ -27,7 +25,7 @@ songs, and a full band with drums and bass plays along while the sheet music, ta
 | The Storm Spire | Lead | C minor pentatonic, blues, natural minor and Phrygian, bends and phrasing |
 | The Observatory | Theory and jazz | Finding notes on the neck, seventh chords, chords of the key, drop 2 shapes, arpeggios. Three more levels are planned |
 
-Every level is open from the start. It begins slowly with **Learn**, gets faster in **Build** each time you make it round the loop,
+The lessons are called levels in the app, and all are open from the start. Each one begins slowly with **Learn**, gets faster in **Build** each time you make it round the loop,
 and ends in a short **Piece**. From level 2 on, **Recall** brings back the last riff first. The levels are written in C standard
 (C F Bb Eb G C).
 
@@ -38,7 +36,19 @@ and ends in a short **Piece**. From level 2 on, **Recall** brings back the last 
 The notes light up as they play. The fretboard shows where your fingers go now and next, and the line at the bottom says what
 to listen for. You can hide the notes to play from memory.
 
-### Drums and a band that play with you
+### Build your own drum tracks
+
+![The Metal Drum Browser](docs/pictures/drums.png)
+
+**Metal drums** opens a browser with 292 ready-made patterns: intros, grooves, half-time parts, breakdowns, fills and endings, from doom
+and thrash to djent, in 4/4 and odd times such as 7/8 and 5/4.
+
+- Drag a pattern onto a track, or add one after another to build a whole song.
+- It can set the project's time signature and tempo to match.
+- Every pattern is a normal MIDI item, so you can move, loop or change each hit in REAPER.
+- Workout Grooves are made to go with the lessons.
+
+### A band that plays with you
 
 - **Drums made for each part**: a light beat while you learn, rock, half-time or fast beats as you build, and a full part with
   crashes for the piece. There are 7/8 beats too.
@@ -47,12 +57,12 @@ to listen for. You can hide the notes to play from memory.
 - **Speed and pitch** can change while the band plays. With **Auto speed** on, each loop gets a little faster.
 - **Record** puts your playing on its own track, with a count-in.
 
-### Practice your own songs
+### Your own songs, one track for each instrument
 
 ![An imported song while it plays](docs/pictures/song.png)
 
-Drop a Guitar Pro file on the window (`.gp`, `.gpx`, `.gp5`, `.gp4`, `.gp3`) and pick your part. You get its sheet music, tab and
-fretboard, a section list to loop, and a speed control.
+Drop a Guitar Pro file on the window (`.gp`, `.gpx`, `.gp5`, `.gp4`, `.gp3`) and pick your part. The app builds a REAPER project
+with a named track and a fitting sound for each instrument. You get your part's sheet music, tab and fretboard, sections to loop, and a speed control.
 
 ![The song library](docs/pictures/library.png)
 
@@ -84,6 +94,7 @@ The band plays through two plugins. Both are free, and neither is part of this d
 
 **You can start without them.** The app has its own small synths, written as REAPER JSFX (its built-in JS effects): guitar, bass and
 drums for the levels, and eight kinds of instrument plus drums for songs. Any track whose plugin is missing uses these instead. They sound simpler.
+Metal drums uses the same built-in drums when MT Power Drum Kit is missing.
 
 ## Install
 

@@ -42,6 +42,7 @@ Everything the player needs is in `Reaper Practice/`.
 | `coach/pc_guitar.jsfx`, `pc_bass.jsfx`, `pc_drums.jsfx` | The band's sounds |
 | `coach/pc_song.jsfx` | The sounds of imported songs without those plugins, eight kinds in one file |
 | `coach/staff.lua` | Puts our engraving inside Guitar Tab View |
+| `Metal Drum Browser/` | Drum patterns to drop onto tracks. A script with its own window, opened by Metal drums. It uses `pixel.lua`, `signs.lua`, the art and `pc_drums.jsfx` from `coach/`. Its settings are in the ExtState section `MetalDrumBrowser` |
 | `Guitar Tab View/` | Third-party note editor, opened from Options > Note editor. Its staff drawing is changed |
 
 ## Writing a level
