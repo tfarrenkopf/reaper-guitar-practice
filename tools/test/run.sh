@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: ./run.sh "path/to/Reaper Practice" [levels|engraving|tabview|all|switch|shots|zip|songs FILE...|library FOLDER|crash FOLDER|big [COUNT]|doubles FOLDER|record|board FOLDER|rename|pitch [FILE]|screens [FILE]]
+# Usage: ./run.sh "path/to/Reaper Practice" [levels|engraving|tabview|all|switch|shots|zip|songs FILE...|library FOLDER|crash FOLDER|big [COUNT]|doubles FOLDER|record|board FOLDER|rename|pitch [FILE]|screens [FILE]|readme]
 # Needs Lua 5.4 (or gcc and liblua5.4) and, for pictures, Python 3 with Pillow.
 # WW and HH set the window size, 1600 x 1000 if not given.
 set -e
@@ -45,5 +45,8 @@ case "${2:-all}" in
     $lua "$here/run_big.lua"; python3 "$here/render.py" "${WW:-1600}" "${HH:-1000}" "$PC_TMP"/sh_*.txt; echo "Pictures in $PC_TMP" ;;
   doubles) PC_FOLDER=$(realpath "$3"); export PC_FOLDER
     $lua "$here/run_doubles.lua"; python3 "$here/render.py" "${WW:-1600}" "${HH:-1000}" "$PC_TMP"/sh_*.txt; echo "Pictures in $PC_TMP" ;;
+  readme) $lua "$here/run_readme.lua"; python3 "$here/render.py" "${WW:-1600}" "${HH:-1000}" "$PC_TMP"/sh_*.txt
+    out="$here/../../docs/pictures"; mkdir -p "$out"
+    for f in "$PC_TMP"/sh_*.png; do n=$(basename "$f"); cp "$f" "$out/${n#sh_}"; done; echo "Pictures in docs/pictures" ;;
   zip) out="$PWD/Reaper Practice.zip"; rm -f "$out"; (cd "$PC_TMP" && mv src "Reaper Practice" && zip -qr "$out" "Reaper Practice"); echo "$out" ;;
 esac
