@@ -126,8 +126,6 @@ return function(xml, harmonic)
     local node = tracks[id]
     if node then
       local t = {name=word(node, "Name"), short=word(node, "ShortName"), staves={}, bars={}}
-      local color = list(word(node, "Color"))
-      if #color == 3 then t.color = {tonumber(color[1]) or 0, tonumber(color[2]) or 0, tonumber(color[3]) or 0} end
       local gm = child(node, "GeneralMidi")
       local midi = gm ~= none and gm or child(node, "MidiConnection")
       t.port, t.channel, t.channel2 = number(midi, "Port") or 0, number(midi, "PrimaryChannel") or 0, number(midi, "SecondaryChannel")
