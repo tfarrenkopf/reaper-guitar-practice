@@ -1,0 +1,26 @@
+#!/bin/sh
+# Usage: ./run.sh "path/to/Reaper Practice" [levels|engraving|tabview|all|shots|zip|songs FILE...]
+# Needs Lua 5.4 (or gcc and liblua5.4) and, for pictures, Python 3 with Pillow.
+# WW and HH set the window size, 1600 x 1000 if not given.
+set -e
+here=$(cd "$(dirname "$0")" && pwd)
+src=$(cd "$1" && pwd)
+export PC_TMP=${PC_TMP:-/tmp/pc-test}
+rm -rf "$PC_TMP"; mkdir -p "$PC_TMP"
+# Work on a copy, because the run writes a Projects folder next to the script.
+cp -r "$src" "$PC_TMP/src"; rm -rf "$PC_TMP/src/Projects"
+export PC_SRC="$PC_TMP/src"
+if command -v lua5.4 >/dev/null; then lua=lua5.4
+else lua="$PC_TMP/luahost"; gcc "$here/luahost.c" -o "$lua" -l:liblua5.4.so.0; fi
+case "${2:-all}" in
+  levels) $lua "$here/check_levels.lua" ;;
+  engraving) $lua "$here/check_engraving.lua" ;;
+  tabview) $lua "$here/check_tabview.lua" ;;
+  all) $lua "$here/run_all_levels.lua" ;;
+  shots) $lua "$here/shots.lua"; python3 "$here/render.py" "${WW:-1600}" "${HH:-1000}" "$PC_TMP"/sh_*.txt; echo "Pictures in $PC_TMP" ;;
+  songs)
+    shift 2; [ $# -gt 0 ] || { echo "Give one or more Guitar Pro files."; exit 1; }
+    PC_SONGS=$(for f in "$@"; do realpath "$f"; done); export PC_SONGS
+    $lua "$here/run_songs.lua"; python3 "$here/render.py" "${WW:-1600}" "${HH:-1000}" "$PC_TMP"/sh_*.txt; echo "Pictures in $PC_TMP" ;;
+  zip) out="$PWD/Reaper Practice.zip"; rm -f "$out"; (cd "$PC_TMP" && mv src "Reaper Practice" && zip -qr "$out" "Reaper Practice"); echo "$out" ;;
+esac

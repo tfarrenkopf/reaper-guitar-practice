@@ -5,7 +5,9 @@ Play-along guitar workouts for REAPER: Lua ReaScript plus small JSFX synths, no 
 
 ## Check
 
-`lua5.4 tools/check.lua` from the top of the repo (on Debian or Ubuntu: `apt-get install lua5.4`). REAPER itself is not available in a cloud
+`lua5.4 tools/check.lua` from the top of the repo (on Debian or Ubuntu: `apt-get install lua5.4`) is quick. For changes to screens, playback
+or notation, also run `tools/test/run.sh "Reaper Practice" all` (about 3 minutes), `engraving` and `tabview`. They use a stand-in for REAPER:
+see `tools/test/README.md`. REAPER itself is not available in a cloud
 session, so say plainly what was and wasn't seen in REAPER.
 
 ## Decisions already made

@@ -130,7 +130,9 @@ Finishing loops or pieces while testing in someone's REAPER adds XP to their rea
 
 `lua5.4 tools/check.lua` parses all the code, compiles every bar and checks that each one can be engraved and adds up.
 It also imports a small made-up song.
-It does not draw screens, play sound or call REAPER, so look at the change in REAPER too.
+`tools/test/run.sh` goes further: it clicks through every level, and any Guitar Pro files you give it, against a stand-in for
+REAPER, and can save pictures of the screens.
+Neither one is REAPER, so look at the change there too. Close and reopen Practice Coach to load new code.
 
 What has been seen in real REAPER so far: the title, the Foundry map, Rhythm 5 with playback, and parts of Rhythm 8 and
 Lead 2, 4, 7 and 8. Dyads 2 to 8, the results screen, trophies and options have not. **Nothing about imported songs has**: that part was checked

@@ -46,6 +46,7 @@ your level projects and recordings are in there. XP, stars and medals are kept i
 - [docs/how-it-works.md](docs/how-it-works.md): the code, the level format, saved data, and how to change things safely.
 - [CLAUDE.md](CLAUDE.md): what a new Claude conversation needs to know first.
 - `lua5.4 tools/check.lua`: checks every level and the song import without REAPER.
+- [tools/test/README.md](tools/test/README.md): plays every level against a stand-in for REAPER, and saves pictures of the screens.
 - [tools/art/README.md](tools/art/README.md): how to redraw the pixel art.
 
 ## Third-party work
