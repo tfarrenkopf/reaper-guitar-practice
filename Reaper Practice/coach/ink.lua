@@ -1,20 +1,26 @@
 -- Pen strokes shared by the coach page and the staff in Guitar Tab View:
 -- music symbols, noteheads, stems, beams and ties.
 return function(here)
-local G = dofile(here.."glyphs.lua")
-local IMAGE = 11
+local G, MORE = dofile(here.."glyphs.lua"), dofile(here.."symbols.lua")
+local IMAGE, IMAGE_MORE = 11, 20
 local I = {sp=8, base=1, INK=1, NOW=2, SOFT=3, LIGHT=4}
 local rgb = {{20,20,22}, {214,84,0}, {140,140,144}, {236,236,232}}
 
 local function round(v) return math.floor(v+0.5) end
-function I.load() return gfx.loadimg(IMAGE, here.."glyphs.png") >= 0 end
+function I.load()
+  local more = gfx.loadimg(IMAGE_MORE, here.."symbols.png") >= 0
+  return gfx.loadimg(IMAGE, here.."glyphs.png") >= 0 and more
+end
+for name in pairs(MORE.glyphs) do assert(not G.glyphs[name], name) end
+local function find(name) return G.glyphs[name] or MORE.glyphs[name] end
 function I.color(c, a) local v = rgb[c or I.base] gfx.set(v[1]/255, v[2]/255, v[3]/255, a or 1) end
 function I.thick(v) return math.max(1, round(v*I.sp)) end
-function I.width(name) return (G.glyphs[name].w-2)/G.space*I.sp end
+function I.width(name) return (find(name).w-2)/G.space*I.sp end
 function I.glyph(name, x, y, c, size)
-  local g, k = G.glyphs[name], I.sp/G.space*(size or 1)
+  local own = G.glyphs[name]
+  local g, k, row = own or MORE.glyphs[name], I.sp/G.space*(size or 1), own and G.row or MORE.row
   gfx.set(1, 1, 1, 1)
-  gfx.blit(IMAGE, 1, 0, g.x, ((c or I.base)-1)*G.row, g.w, g.h, x+g.ox*k, y+g.oy*k, g.w*k, g.h*k)
+  gfx.blit(own and IMAGE or IMAGE_MORE, 1, 0, g.x, ((c or I.base)-1)*row, g.w, g.h, x+g.ox*k, y+g.oy*k, g.w*k, g.h*k)
 end
 function I.curve(x1, x2, y, bulge, c)                     -- ties and slurs, thicker in the middle
   I.color(c)
@@ -45,15 +51,16 @@ end
 function I.note(it, py, c)
   local sp = I.sp
   local up = it.stem == "up"
+  local size = it.value == 1 and "whole" or it.value == 2 and "half" or "black"
   local name = it.slash and (it.value == 1 and "slashwhole" or it.value == 2 and "slashhalf" or "slash")
-    or (it.value == 1 and "whole" or it.value == 2 and "half" or "black")
+    or it.value < 1 and "doublewhole" or size
   it.wide = I.width(name)
   local low, high = it.heads[1].pos, it.heads[#it.heads].pos
   local anyMoved = false
   for _, h in ipairs(it.heads) do anyMoved = anyMoved or h.moved end
   for _, h in ipairs(it.heads) do
     local hx = it.x+(h.moved and (up and it.wide or -it.wide) or 0)
-    I.glyph(name, hx, py(h.pos), h.color or c)
+    I.glyph(h.shape and h.shape..size or name, hx, py(h.pos), h.color or c)      -- crosses and diamonds
     if h.accidental then
       I.glyph(h.accidental, it.x-(anyMoved and not up and it.wide or 0)-(h.column*1.1+0.1)*sp, py(h.pos), h.color or c)
     end
@@ -71,7 +78,7 @@ function I.note(it, py, c)
     local y1, y2 = py(up and low or high), py(it.tip)
     gfx.rect(it.sx, math.min(y1, y2), I.thick(0.12), math.abs(y1-y2), 1)
     if it.value >= 8 and not it.beam then
-      I.glyph("flag"..it.value..(up and "up" or "down"), it.sx, y2, c)
+      I.glyph("flag"..math.min(64, it.value)..(up and "up" or "down"), it.sx, y2, c)
     end
   end
 end
@@ -96,20 +103,23 @@ function I.beams(bar, py)
     pts[#pts].x = pts[#pts].x+I.thick(0.12)
     I.color(I.base)
     stroke(pts[1], pts[#pts], 0)
-    local n = 1
-    while n <= #set do
-      if set[n].value == 16 then
-        local e = n
-        while set[e+1] and set[e+1].value == 16 do e = e+1 end
-        if e > n then stroke(pts[n], pts[e], 1)
-        else                                              -- a lone sixteenth gets a short beam
-          local other = pts[n > 1 and n-1 or n+1]
-          local k = 1.1*sp/math.abs(other.x-pts[n].x)
-          stroke(pts[n], {x=pts[n].x+(other.x-pts[n].x)*k, y=pts[n].y+(other.y-pts[n].y)*k}, 1)
+    for level = 1, 3 do                                   -- sixteenths, thirty-seconds, sixty-fourths
+      local short = 8<<level
+      local n = 1
+      while n <= #set do
+        if set[n].value >= short then
+          local e = n
+          while set[e+1] and set[e+1].value >= short do e = e+1 end
+          if e > n then stroke(pts[n], pts[e], level)
+          else                                            -- a lone sixteenth gets a short beam
+            local other = pts[n > 1 and n-1 or n+1]
+            local k = 1.1*sp/math.abs(other.x-pts[n].x)
+            stroke(pts[n], {x=pts[n].x+(other.x-pts[n].x)*k, y=pts[n].y+(other.y-pts[n].y)*k}, level)
+          end
+          n = e
         end
-        n = e
+        n = n+1
       end
-      n = n+1
     end
   end
 end

@@ -110,9 +110,6 @@ end
 -- the alteration in the key signature, and num and den for bars other than 4/4 and 7/8.
 -- An event marked incoming or outgoing is tied over the barline.
 function S.engrave(spans, length, o)
-  local show = o.show or function() return true end
-  local place = o.place or function(n, lift) return S.place(n[3]+lift) end
-  local keyOf = o.key or function(letter) return keyFlats[letter] and -1 or 0 end
   local items = {}
   local groups = groupsOf(length, spans, o.num, o.den)
   local now = 0
@@ -134,6 +131,16 @@ function S.engrave(spans, length, o)
     now = s.b
   end
   rests(length)
+  return S.finish(items, groups, length, o)
+end
+
+-- The second half of engraving, once every written note and rest is known: accidentals, beams
+-- and stems. items are {a, b, value, dots, ev, first, tied} or {a, b, value, rest}, in order.
+-- o.stem gives all stems one direction, for bars with two voices.
+function S.finish(items, groups, length, o)
+  local show = o.show or function() return true end
+  local place = o.place or function(n, lift) return S.place(n[3]+lift) end
+  local keyOf = o.key or function(letter) return keyFlats[letter] and -1 or 0 end
 
   -- Pitches, and the accidentals the key signature does not already cover.
   local state = {}
@@ -145,7 +152,7 @@ function S.engrave(spans, length, o)
       local lift = it.ev.tech == "bend" and 2 or 0
       for _, n in ipairs(it.ev.notes) do
         local pos, alter, letter = place(n, lift)
-        it.heads[#it.heads+1] = {pos=pos, alter=alter, letter=letter, string=n[1], fret=n[2], source=n.source}
+        it.heads[#it.heads+1] = {pos=pos, alter=alter, letter=letter, string=n[1], fret=n[2], source=n.source, held=n.held}
       end
       table.sort(it.heads, function(p, q) return p.pos < q.pos end)
       if lift > 0 and it.first then
@@ -154,9 +161,9 @@ function S.engrave(spans, length, o)
       for _, h in ipairs(it.heads) do
         local current = state[h.pos]
         if current == nil then current = keyOf(h.letter) end
-        if not it.ev.incoming then
+        if not it.ev.incoming and not h.held then
           if h.alter ~= current and it.first then
-            h.accidental = h.alter == -1 and "flat" or h.alter == 1 and "sharp" or "natural"
+            h.accidental = ({[-2]="doubleflat", [-1]="flat", [0]="natural", [1]="sharp", [2]="doublesharp"})[h.alter]
           end
           state[h.pos] = h.alter
         end
@@ -199,15 +206,15 @@ function S.engrave(spans, length, o)
 
   -- Stems: the note furthest from the middle line decides, ties go down.
   local function direction(low, high) return 4-low > high-4 and "up" or "down" end
-  local reach = 7                                       -- a stem is three and a half spaces
   local function tip(it, dir)
+    local reach = it.value >= 64 and 10 or it.value >= 32 and 8.5 or 7   -- a stem is three and a half spaces
     local low, high = it.heads[1].pos, it.heads[#it.heads].pos
     if dir == "up" then return math.max(high+reach, 4) end
     return math.min(low-reach, 4)
   end
   for _, it in ipairs(items) do
     if not it.rest and not it.beam then
-      it.stem = direction(it.heads[1].pos, it.heads[#it.heads].pos)
+      it.stem = o.stem or direction(it.heads[1].pos, it.heads[#it.heads].pos)
       if it.value > 1 then it.tip = tip(it, it.stem) end
     end
   end
@@ -217,7 +224,7 @@ function S.engrave(spans, length, o)
       low = math.min(low, it.heads[1].pos)
       high = math.max(high, it.heads[#it.heads].pos)
     end
-    local dir = direction(low, high)
+    local dir = o.stem or direction(low, high)
     local first, last = set[1], set[#set]
     local y1, y2 = tip(first, dir), tip(last, dir)
     local slope = math.max(-2, math.min(2, y2-y1))/(last.a-first.a)

@@ -1,0 +1,227 @@
+-- Opens the wrappers around a Guitar Pro score: the zip of version 7 and 8 (.gp) and
+-- the packed container of version 6 (.gpx). Both hold a score.gpif, which is XML.
+local C = {}
+local byte, char, unpack, concat = string.byte, string.char, string.unpack, table.concat
+local LIMIT = 64*1024*1024                                -- no real score comes near this
+
+-- Collects bytes and lets a copy reach back into what was already written.
+local function sink()
+  local out, n = {}, 0
+  local o = {}
+  function o.put(b) n = n+1 if n > LIMIT then error("too large") end out[n] = b end
+  function o.copy(back, count)
+    if back < 1 or back > n then error("damaged data") end
+    for _ = 1, count do o.put(out[n+1-back]) end
+  end
+  function o.size() return n end
+  function o.text()
+    local parts = {}
+    for i = 1, n, 4096 do parts[#parts+1] = char(table.unpack(out, i, math.min(n, i+4095))) end
+    return concat(parts)
+  end
+  return o
+end
+
+---------------------------------------------------------------- zip (deflate)
+
+local function huffman(lengths, first, count)
+  local counts, offsets, symbols = {}, {}, {}
+  for i = 0, 15 do counts[i] = 0 end
+  for i = 0, count-1 do counts[lengths[first+i]] = counts[lengths[first+i]]+1 end
+  counts[0] = 0
+  offsets[1] = 0
+  for i = 1, 14 do offsets[i+1] = offsets[i]+counts[i] end
+  for i = 0, count-1 do
+    local l = lengths[first+i]
+    if l > 0 then symbols[offsets[l]] = i offsets[l] = offsets[l]+1 end
+  end
+  return {counts=counts, symbols=symbols}
+end
+
+local lengthBase = {3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258}
+local lengthMore = {0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0}
+local backBase = {1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577}
+local backMore = {0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13}
+local codeOrder = {16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15}
+
+function C.inflate(data)
+  local at, hold, have = 1, 0, 0
+  local out = sink()
+  local function bits(n)
+    while have < n do
+      local b = byte(data, at)
+      if not b then error("damaged data") end
+      hold, at, have = hold|b<<have, at+1, have+8
+    end
+    local v = hold&((1<<n)-1)
+    hold, have = hold>>n, have-n
+    return v
+  end
+  local function symbol(h)
+    local code, first, index = 0, 0, 0
+    for l = 1, 15 do
+      code = code|bits(1)
+      local count = h.counts[l]
+      if code-count < first then return h.symbols[index+code-first] end
+      index, first = index+count, (first+count)<<1
+      code = code<<1
+    end
+    error("damaged data")
+  end
+  local plain, plainBack
+  repeat
+    local last, kind = bits(1), bits(2)
+    if kind == 0 then
+      hold, have = 0, 0                                    -- whole bytes only: nothing is held past this byte
+      local size = unpack("<I2", data, at)
+      at = at+4
+      for i = at, at+size-1 do out.put(byte(data, i) or error("damaged data")) end
+      at = at+size
+    elseif kind == 3 then error("damaged data")
+    else
+      local codes, backs
+      if kind == 1 then
+        if not plain then
+          local l = {}
+          for i = 0, 287 do l[i] = i < 144 and 8 or i < 256 and 9 or i < 280 and 7 or 8 end
+          plain = huffman(l, 0, 288)
+          for i = 0, 29 do l[i] = 5 end
+          plainBack = huffman(l, 0, 30)
+        end
+        codes, backs = plain, plainBack
+      else
+        local nl, nb, nc = bits(5)+257, bits(5)+1, bits(4)+4
+        local l = {}
+        for i = 0, 18 do l[i] = 0 end
+        for i = 1, nc do l[codeOrder[i]] = bits(3) end
+        local meta = huffman(l, 0, 19)
+        l = {}
+        local i = 0
+        while i < nl+nb do
+          local s = symbol(meta)
+          if s < 16 then l[i] = s i = i+1
+          else
+            local value, times = 0
+            if s == 16 then value, times = l[i-1] or error("damaged data"), 3+bits(2)
+            elseif s == 17 then times = 3+bits(3) else times = 11+bits(7) end
+            for _ = 1, times do l[i] = value i = i+1 end
+          end
+        end
+        codes, backs = huffman(l, 0, nl), huffman(l, nl, nb)
+      end
+      while true do
+        local s = symbol(codes)
+        if s < 256 then out.put(s)
+        elseif s == 256 then break
+        else
+          s = s-256
+          local count = lengthBase[s]+bits(lengthMore[s])
+          local d = symbol(backs)+1
+          out.copy(backBase[d]+bits(backMore[d]), count)
+        end
+      end
+    end
+  until last == 1
+  return out.text()
+end
+
+local function unzip(data, wanted)
+  local tail = math.max(1, #data-65600)
+  local at
+  local from = tail
+  while true do                                           -- the last end-of-directory record
+    local p = data:find("PK\5\6", from, true)
+    if not p then break end
+    at, from = p, p+1
+  end
+  if not at then return end
+  local count, _, dir = unpack("<I2I4I4", data, at+10)
+  local p = dir+1
+  for _ = 1, count do
+    if data:sub(p, p+3) ~= "PK\1\2" then return end
+    local method = unpack("<I2", data, p+10)
+    local packed = unpack("<I4", data, p+20)
+    local nameLen, extra, comment = unpack("<I2I2I2", data, p+28)
+    local start = unpack("<I4", data, p+42)+1
+    local name = data:sub(p+46, p+45+nameLen)
+    if name:lower():gsub("\\", "/"):match(wanted) then
+      local n, e = unpack("<I2I2", data, start+26)
+      local body = data:sub(start+30+n+e, start+29+n+e+packed)
+      if method == 0 then return body elseif method == 8 then return C.inflate(body) end
+      error("a kind of zip this can't open")
+    end
+    p = p+46+nameLen+extra+comment
+  end
+end
+
+---------------------------------------------------------------- Guitar Pro 6
+
+local function unpackBCFZ(data)
+  local want = unpack("<I4", data, 5)
+  if want > LIMIT then error("too large") end
+  local at, bit, now = 9, 0, 0                            -- bits come highest first
+  local total = #data
+  local out = sink()
+  local ended = false
+  local function one()
+    if bit == 0 then
+      if at > total then ended = true return 0 end
+      now, at, bit = byte(data, at), at+1, 8
+    end
+    bit = bit-1
+    return now>>bit&1
+  end
+  local function high(n) local v = 0 for _ = 1, n do v = v<<1|one() end return v end
+  local function low(n) local v = 0 for i = 0, n-1 do v = v|one()<<i end return v end
+  while out.size() < want and not ended do
+    if one() == 1 then
+      local n = high(4)
+      local back, count = low(n), low(n)
+      if ended then break end
+      out.copy(back, math.min(back, count))
+    else
+      for _ = 1, low(2) do
+        local b = high(8)
+        if ended then break end
+        out.put(b)
+      end
+    end
+  end
+  return out.text()
+end
+
+-- The unpacked container is a small disk with sectors of 4096 bytes. Entries of kind 2 are files.
+local function fromBCFS(disk, wanted)
+  local SECTOR = 4096
+  local base = 5                                          -- offsets count from after the "BCFS"
+  for sector = 1, #disk//SECTOR do
+    local p = base+sector*SECTOR
+    if p+147 > #disk then break end
+    if unpack("<I4", disk, p) == 2 then
+      local name = disk:sub(p+4, p+130):match("^[^%z]*")
+      if name:lower():match(wanted) then
+        local size = unpack("<I4", disk, p+140)
+        local parts, i = {}, 0
+        while p+151+4*i <= #disk do
+          local s = unpack("<I4", disk, p+148+4*i)
+          if s == 0 then break end
+          parts[#parts+1] = disk:sub(base+s*SECTOR, base+s*SECTOR+SECTOR-1)
+          i = i+1
+        end
+        return concat(parts):sub(1, size)
+      end
+    end
+  end
+end
+
+-- Returns the score as XML text, or nil when the data is not one of these containers.
+function C.gpif(data)
+  local head = data:sub(1, 4)
+  local wanted = "score%.gpif$"
+  if head == "PK\3\4" then return unzip(data, wanted) end
+  if head == "BCFZ" then data = unpackBCFZ(data) head = data:sub(1, 4) end
+  if head == "BCFS" then return fromBCFS(data, wanted) end
+  if data:find("<GPIF", 1, true) then return data end
+end
+
+return C

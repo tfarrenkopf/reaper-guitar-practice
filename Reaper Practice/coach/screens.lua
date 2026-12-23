@@ -27,7 +27,7 @@ end
 pointAt(lastLevel() or M.workouts[1].levels[1])
 
 local function start(level)
-  if E.cur().workout and E.playing() then E.stop() end
+  if E.cur().project and E.playing() then E.stop() end
   pointAt(level)
   E.openWorkout(level)
 end
@@ -68,10 +68,11 @@ local function title()
   local l = lastLevel()
   local x, y, w = cx-110, floor(K.h*0.10)+ah+22, 220
   local streak = G.streakNow()
-  K.panel(x-10, y-10, w+20, 142, "gold")
+  K.panel(x-10, y-10, w+20, 167, "gold")
   local items = {
     {l and "Continue: "..l.title:gsub("Dyads and triads", "Dyads").." "..l.level or "Start playing", resume, "continue", true},
     {"Pick a lesson", function() if l then pointAt(l) end walk.x = nil go("map") end, "map"},
+    {"Songs", function() E.songs.enterList() end, "songs"},
     {"Trophies", function() go("trophies") end, "trophies"},
     {"Options", function() ui.from = "title" go("options") end, "options"},
     {"How to play", function() go("help") end, "help"},
@@ -458,18 +459,20 @@ local function options()
     {"Moving scenery", "Sparks, rain and the guitarist's nodding.", K.motion and "On" or "Off", function() K.motion = not K.motion save("motion", K.motion and "1" or "0") end},
     {"Scan lines", "Faint dark lines over the pictures. Never over the music.", K.lines and "On" or "Off", function() K.lines = not K.lines save("scanlines", K.lines and "1" or "0") end},
   }
-  if cur.workout and cur.mine then
+  if (cur.workout or cur.song) and cur.mine then
     local input = r.GetMediaTrackInfo_Value(cur.mine, "I_RECINPUT")
     local mon = r.GetMediaTrackInfo_Value(cur.mine, "I_RECMON") ~= 0
-    rows[#rows+1] = {"Guitar input", "The interface input your guitar uses on this level.", "Input "..fmt("%d", input+1),
+    rows[#rows+1] = {"Guitar input", "The interface input your guitar uses here.", "Input "..fmt("%d", input+1),
       function() r.SetMediaTrackInfo_Value(cur.mine, "I_RECINPUT", input == 0 and 1 or 0) end}
     rows[#rows+1] = {"Hear guitar through REAPER", "Leave this off if you already hear the ToneX.", mon and "On" or "Off",
       function() r.SetMediaTrackInfo_Value(cur.mine, "I_RECMON", mon and 0 or 1) end}
-    rows[#rows+1] = {"Note editor", "Opens Guitar Tab View, to change notes by hand.", "Open", E.openEditor}
-    if cur.workout.key == "rhythm" and cur.workout.level == 8 then
+    if cur.workout or E.songs.editable() then
+      rows[#rows+1] = {"Note editor", "Opens Guitar Tab View, to change notes by hand.", "Open", E.openEditor}
+    end
+    if cur.workout and cur.workout.key == "rhythm" and cur.workout.level == 8 then
       rows[#rows+1] = {"Your rhythm take", "Send your recording of the piece to Lead 8, to solo over.", "Send my take", E.sendTake}
     end
-    if cur.workout.takes then
+    if cur.workout and cur.workout.takes then
       rows[#rows+1] = {"Your rhythm take", "Play the solo over the take you sent from Rhythm 8.", "Use my take", E.useTake}
     end
   end
@@ -480,7 +483,7 @@ local function options()
     K.text(o[1], x+16, ry+5, "bone") K.text(o[2], x+16, ry+20, "quiet")
     K.button(o[3], x+pw-112, ry+8, o[4], {w=98, id="option"..i})
   end
-  if not cur.workout then K.text("Open a level to see guitar input and the note editor here.", K.w/2, y+#rows*h+26, "quiet", nil, "center") end
+  if not cur.workout and not cur.song then K.text("Open a level or a song to see guitar input and the note editor here.", K.w/2, y+#rows*h+26, "quiet", nil, "center") end
   if not K.focus then K.focus = "option1" end
 end
 
@@ -498,6 +501,7 @@ local function help()
     {"Recall, Learn, Build, Piece", "Recall goes back over the last level. Hide the notes to test yourself. Learn is slow, with a guide guitar. Build loops, drops the guide halfway and gets faster. The piece is the boss."},
     {"Stars", "One for playing the piece to the end. One for each clean pass at the goal tempo. You decide what is clean: the game does not listen to your guitar."},
     {"XP", "Finishing loops, getting faster, pieces and clean passes all earn XP and raise your rank."},
+    {"Songs", "Import a Guitar Pro file and play along: pick a part, loop a section, slow it down. Songs count as time played but earn no XP."},
     {"The music", "Written an octave higher than it sounds, as usual for guitar, in C minor with three flats. Square bracket: down-stroke. V: up-stroke. P.M.: palm mute."},
     {"The neck", "Colored: play it now. White outline: next. Gold dots: every C. Gray dots: the other notes of this part."},
     {"Keys", "Space play or stop, 1 to 4 pick a part, - and + tempo, N notes, G guide, V view, C clean pass, Esc back. Arrows and Enter work on every button."},
@@ -536,12 +540,15 @@ function X.draw()
   local s = ui.screen
   if s == "title" then title() elseif s == "map" then map() elseif s == "trophies" then trophies()
   elseif s == "options" then options() elseif s == "help" then help()
+  elseif s == "songs" or s == "import" or s == "song" then E.songs.draw(s)
   else
     stage(cur)
     if st.result then result(cur) end
   end
   if s ~= "stage" then
     G.pop = {}
+  end
+  if s ~= "stage" and s ~= "song" then
     if ui.status and r.time_precise() < ui.untilTime then
       local w = K.measure(ui.status)+24
       K.panel((K.w-w)/2, K.h-150, w, 26, "gold", 1)
@@ -552,6 +559,7 @@ function X.draw()
 end
 
 function X.enter()
+  if E.songs.enter() then return end
   local b = K.focused()
   if ui.screen == "stage" and not st.result then E.toggle()
   elseif b then b.go() end
@@ -559,6 +567,7 @@ end
 
 function X.key(ch)
   local s, cur = ui.screen, E.cur()
+  if s == "songs" or s == "import" or s == "song" then E.songs.key(ch) return end
   if ch == 27 then
     if st.result and s == "stage" then st.result = nil
     elseif s == "stage" then if E.playing() then E.stop() end pointAt(cur.workout) go("map")

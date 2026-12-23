@@ -10,7 +10,10 @@ There are 24 metal-flavoured levels in C standard (C F Bb Eb G C), in three work
 | The Storm Spire | Lead | C minor pentatonic, blues, natural minor and Phrygian, bends and phrasing |
 
 Every level shows standard notation, tab, the fretboard, chord boxes and a line on why each part is there.
-A band made of three small built-in synths plays along. Current version: 2.0.1.
+A band made of small built-in synths plays along. Current version: 2.1.0.
+
+It also imports your own **Guitar Pro songs** (`.gp`, `.gpx`, `.gp5`, `.gp4`, `.gp3`). Each one becomes a REAPER project with a
+named track for every instrument, and opens in the same window with its sheet music, tab and fretboard.
 
 ## Set up
 
@@ -21,9 +24,15 @@ You need REAPER. It was built and tried on REAPER 7.86 for Windows, and needs no
    `Reaper Practice/Practice Coach.lua`. Then run it.
 3. Optional: right-click an empty spot on the main toolbar, choose **Customize toolbar > Add**, and pick Practice Coach.
 4. Choose **Pick a lesson**. The first time you open a level, it builds a REAPER project in `Reaper Practice/Projects/`
-   and copies three sound files into REAPER's `Effects/PracticeCoach` folder.
+   and copies its sound files into REAPER's `Effects/PracticeCoach` folder.
 
 Controls, reading the music and guitar input are explained in [START HERE.txt](Reaper%20Practice/START%20HERE.txt).
+
+### Importing a song
+
+Choose **Songs > Import**, or drop a Guitar Pro file on the window. The next screen lists its tracks with their instruments,
+MIDI channels and tunings. Pick the one you want to practice, choose between your C standard tuning and the original pitch,
+and press **Build it**. The song and a copy of the file are kept in `Reaper Practice/Projects/Songs/`.
 
 ### Updating a copy you already use
 
@@ -36,7 +45,7 @@ your level projects and recordings are in there. XP, stars and medals are kept i
 
 - [docs/how-it-works.md](docs/how-it-works.md): the code, the level format, saved data, and how to change things safely.
 - [CLAUDE.md](CLAUDE.md): what a new Claude conversation needs to know first.
-- `lua5.4 tools/check.lua`: checks every level without REAPER.
+- `lua5.4 tools/check.lua`: checks every level and the song import without REAPER.
 - [tools/art/README.md](tools/art/README.md): how to redraw the pixel art.
 
 ## Third-party work
@@ -44,7 +53,7 @@ your level projects and recordings are in there. XP, stars and medals are kept i
 | What | Where | Licence |
 | --- | --- | --- |
 | [Guitar Tab View](https://github.com/sprill22/reaper-guitar-tab-view) by SPRILL22, with its staff drawing changed | `Reaper Practice/Guitar Tab View/` | [MIT](Reaper%20Practice/Guitar%20Tab%20View/LICENSE) |
-| Music symbols from Bravura by Steinberg | `Reaper Practice/coach/glyphs.png` | [SIL OFL 1.1](Reaper%20Practice/coach/glyphs%20LICENSE.txt) |
+| Music symbols from Bravura by Steinberg | `glyphs.png` and `symbols.png` in `Reaper Practice/coach/` | [SIL OFL 1.1](Reaper%20Practice/coach/glyphs%20LICENSE.txt) |
 | Press Start 2P, Jersey 10 and Metal Mania | baked into `font_big.png`, `font_body.png` and `icons.png` in `Reaper Practice/coach/art/` | [SIL OFL 1.1](Reaper%20Practice/coach/art/fonts%20LICENSE.txt) |
 
 Keep the licence files next to the work they cover.

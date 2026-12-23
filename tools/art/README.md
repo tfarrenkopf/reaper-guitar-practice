@@ -17,4 +17,5 @@ cp *.png art.lua "../../Reaper Practice/coach/art/"
 
 `lib.py` holds the shared noise, palettes and dithering. Copy `art.lua` together with the pictures, because it says where each one sits.
 
+`symbols.py` cuts `coach/symbols.png` and `symbols.lua` from Bravura, for imported songs. Its first lines say how to run it.
 The script that cut `coach/glyphs.png` from Bravura is not here.

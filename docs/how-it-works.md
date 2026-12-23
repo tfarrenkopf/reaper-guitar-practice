@@ -16,13 +16,21 @@ Everything the player needs is in `Reaper Practice/`.
 | `coach/score.lua` | Engraving rules: beams, ties, rests, accidentals, stems. No drawing |
 | `coach/page.lua`, `ink.lua` | Draw the engraved bars as staff and tab |
 | `coach/glyphs.png`, `glyphs.lua` | Music symbols cut from Bravura, and where each one sits |
-| `coach/screens.lua` | Every screen: title, map, stage, trophies, options, help |
+| `coach/symbols.png`, `symbols.lua` | More symbols, for imported songs. Made by `tools/art/symbols.py` |
+| `coach/screens.lua` | The game's screens: title, map, stage, trophies, options, help |
+| `coach/songs.lua` | Imported songs: their list, the import screen, the practice screen and its transport |
+| `coach/songpage.lua` | Staff and tab for one track of a song, in any key, meter and tuning |
+| `coach/import/container.lua` | Unpacks `.gp` and `.gpx` files |
+| `coach/import/gpif.lua`, `binary.lua` | Read Guitar Pro 6 to 8, and 3 to 5, into the same tables |
+| `coach/import/song.lua` | Writes out repeats, works out pitches, times, tempo map, sections and MIDI |
+| `coach/import/project.lua` | Lays the song out as a REAPER project |
 | `coach/pixel.lua` | Pixel art, pixel type, panels, buttons |
 | `coach/neck.lua` | Fretboard and chord boxes |
 | `coach/progress.lua` | XP, ranks, stars, medals, day streak |
 | `coach/worlds.lua` | World names and the one-line description of each level |
 | `coach/art/` | Pictures and fonts, made by `tools/art/` |
 | `coach/pc_guitar.jsfx`, `pc_bass.jsfx`, `pc_drums.jsfx` | The band's sounds |
+| `coach/pc_song.jsfx` | The sounds of imported songs, eight kinds in one file |
 | `coach/staff.lua` | Puts our engraving inside Guitar Tab View |
 | `Guitar Tab View/` | Third-party note editor, opened from More > Note editor. Its staff drawing is changed |
 
@@ -71,11 +79,42 @@ in `Projects/`. Later it opens the saved file.
 **If you change a level's bars, its saved `.rpp` no longer matches the page.** Rename or remove that project so it is rebuilt.
 It may hold the player's recordings, so check before removing it.
 
+## Imported songs
+
+A Guitar Pro file goes through `song.lua` (`L.read`, then `L.build`), `project.lua` (`P.build`) and `songpage.lua`. The first
+two need no REAPER, so they can be tested with plain Lua.
+
+What the REAPER project holds:
+
+- A tempo map with every tempo and time signature change, after one bar of clicks. **REAPER's bar numbers are therefore one
+  ahead of the song's.** Repeats are written out. The window shows Guitar Pro's own bar numbers.
+- My guitar (input 1, armed, monitoring off), Count-in, then one track per Guitar Pro track with its name, color, volume, pan
+  and mute. A family with two or more tracks sits in a folder: Guitars, Basses, Drums, Keys and others.
+- MIDI on the channels the file names. Bent notes go to the track's second channel, so a bend moves only its own note. Bank,
+  program and a pitch wheel range of twelve half-steps are sent first, so any other synth can take over a track.
+- Chord names and text as MIDI text events, drum names in the piano roll, and a region for each section. Sections come from
+  the file, or else from text written over a bar, or else are groups of eight bars.
+- For six-string tracks, the string of every note, for Guitar Tab View.
+
+The sheet music is drawn from the copy of the Guitar Pro file next to the project, not from the MIDI. Edits to the MIDI change
+the sound, not the page.
+
+`installSounds` writes `pc_song.jsfx` out eight times, each with another default for `slider1`. The list is in `project.lua` and
+must match `kind_of` in the synth.
+
+`L.fit` compares the practice track with the player's guitar. If only the pitch differs, the import screen offers to move the
+whole song but the drums. Drop tunings keep their lowest string, and the screen says what to tune it to.
+
+Not carried over: lyrics, turns, mordents and rasgueados, effect settings and amp sounds, and the audio track of Guitar
+Pro 8 files. Drums and tracks without frets play, but have no sheet music. Only the upper staff of a two-staff track is drawn.
+
+Speed is REAPER's play rate, because a song can have many tempo markers. Playing songs adds to the time played, never to XP.
+
 ## Saved data
 
 Player data lives in REAPER's ExtState, section `PracticeCoach`: `xp`, `clean_*`, `piece_*`, `medal_*`, `window`, `dock`,
 `view`, `last`, `take` and more. Projects carry `workout`, `level`, `version` and `clean` as project ExtState, and each track has a
-`P_EXT:PracticeCoach` role. Renaming a key or a workout's `key` loses the player's progress.
+`P_EXT:PracticeCoach` role. Songs carry `song`, `songfile`, `songshift` and `songpart` instead of `workout` and `level`. Renaming a key or a workout's `key` loses the player's progress.
 
 Finishing loops or pieces while testing in someone's REAPER adds XP to their real score.
 
@@ -90,7 +129,9 @@ Finishing loops or pieces while testing in someone's REAPER adds XP to their rea
 ## Checking a change
 
 `lua5.4 tools/check.lua` parses all the code, compiles every bar and checks that each one can be engraved and adds up.
+It also imports a small made-up song.
 It does not draw screens, play sound or call REAPER, so look at the change in REAPER too.
 
 What has been seen in real REAPER so far: the title, the Foundry map, Rhythm 5 with playback, and parts of Rhythm 8 and
-Lead 2, 4, 7 and 8. Dyads 2 to 8, the results screen, trophies and options have not.
+Lead 2, 4, 7 and 8. Dyads 2 to 8, the results screen, trophies and options have not. **Nothing about imported songs has**: that part was checked
+with 190 Guitar Pro files in a stand-in for REAPER, and its notes were compared with another Guitar Pro reader.
