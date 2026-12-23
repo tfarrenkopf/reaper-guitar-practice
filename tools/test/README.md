@@ -16,6 +16,7 @@ From the top of the repo, run `tools/test/run.sh "Reaper Practice" COMMAND`. For
 | `record` | `run_record.lua`, `render.py` | Records on My guitar, on a track of the player's own and on a new one, and checks which tracks are armed. Set `PC_SONG` to a Guitar Pro file to try a song too. |
 | `screens [FILE]` | `run_screens.lua`, `render.py` | Takes a picture of every screen, and checks on each that no button is cut off, covered or too small for its words. Run it with `WW=640 HH=420` too. |
 | `pitch [FILE]` | `run_pitch.lua`, `render.py` | Sets the tuning, moves levels and a song up and down while they play, and compares every note, string and chord name |
+| `board FOLDER` | `run_board.lua`, `render.py` | Puts levels and songs on the practice board from every screen, drags and moves cards, and reads the board again after a restart and a cut-off line. |
 | `rename` | `run_rename.lua` | Opens the app by its old name and checks the toolbar button. |
 | `big [COUNT]` | `run_big.lua` | Times the Library with 6,000 made-up songs, or COUNT, and tries genres, types, sorting, changing many songs and undo. |
 | `crash FOLDER` | `run_crash.lua` | Imports a small folder again and again, with a crash at every write, and checks the library after each restart. |
