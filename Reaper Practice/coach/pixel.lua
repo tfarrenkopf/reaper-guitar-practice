@@ -5,7 +5,7 @@ local dir = here.."art"..package.config:sub(1,1)
 local A = dofile(dir.."art.lua")
 local signs = dofile(here.."signs.lua")
 local K = {u=1, w=640, h=420, t=0, buttons={}, rgb=A.rgb, focus=nil, keys=false, motion=true, lines=true}
-local IMG = {bg0=12, bg1=13, bg2=14, bg3=15, actors=16, icons=17, big=18, body=19}
+local IMG = {bg0=12, bg1=13, bg2=14, bg3=15, actors=16, icons=17, big=18, body=19, bg4=21}
 local FILE = {actors="actors.png", icons="icons.png", big="font_big.png", body="font_body.png"}
 local loaded = {}
 local floor, max, min = math.floor, math.max, math.min

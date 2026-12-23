@@ -12,7 +12,8 @@ Everything the player needs is in `Reaper Practice/`.
 | `Reaper Guitar Practice.lua` | Builds a REAPER project per level, plays, records, sets loops and tempo, saves clean passes, runs the window |
 | `coach/levels.lua` | The level format: parses bars into notes, lays out sections, makes the drums, loads all levels, adds Recall |
 | `coach/level1.lua` | Level 1 of each workout |
-| `coach/rhythm.lua`, `dyads.lua`, `lead.lua` | Levels 2 to 8 of each workout |
+| `coach/rhythm.lua`, `dyads.lua`, `lead.lua` | Levels 2 to 8 of those workouts |
+| `coach/theory.lua` | Levels 2 to 5 of Theory and jazz. Levels 6 to 8 are planned: harmonic minor and ii-V-i, Dorian, tritone substitution and minor blues |
 | `coach/score.lua` | Engraving rules: beams, ties, rests, accidentals, stems. No drawing |
 | `coach/page.lua`, `ink.lua` | Draw the engraved bars as staff and tab |
 | `coach/glyphs.png`, `glyphs.lua` | Music symbols cut from Bravura, and where each one sits |
@@ -74,7 +75,7 @@ A new level also needs its line in `coach/worlds.lua`, in the same order.
 ### Limits to know
 
 - Notation assumes C minor (three flats). `score.lua` has no spelling for E, A or B natural (pitch classes 4, 9 and 11), so
-  a bar with one of them fails the check.
+  a bar with one of them fails the check. Levels 6 to 8 of Theory and jazz need A and B natural (and C flat).
 - The smallest note is a sixteenth. Bars are 4/4 or 7/8.
 - Bends and slides use a pitch wheel range of two half-steps, in both the coach and the synths.
 - In the synths, velocity 64 or lower means palm-muted.
@@ -185,7 +186,7 @@ Speed is REAPER's play rate, because a song can have many tempo markers. Playing
 
 One word for one thing, in plain language:
 
-- **Level**: one of the 24. **Section**: Recall, Learn, Build, Piece, or a stretch of a song. **Part**: the instrument you play in a song.
+- **Level**: one of the 29. **Section**: Recall, Learn, Build, Piece, or a stretch of a song. **Part**: the instrument you play in a song.
 - **Guide**: the band plays your part too, in levels and songs alike. **Clean run**: played without slips. **Goal**: the tempo to reach.
 - **Pitch** moves the band. **Tuning** is how the player's guitar is tuned. **Import** is the only word for bringing songs in.
 

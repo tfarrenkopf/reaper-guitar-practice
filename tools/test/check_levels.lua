@@ -5,12 +5,12 @@ local M=dofile(SRC.."/coach/levels.lua")
 local okp={[0]=1,[2]=1,[3]=1,[5]=1,[7]=1,[8]=1,[10]=1}
 local bad=0 local function chk(c,...) if not c then bad=bad+1 print("BAD",...) end end
 local n=0
-for _,W in ipairs(M.workouts) do assert(#W.levels==8,W.key.." "..#W.levels) for _,w in ipairs(W.levels) do M.layout(w) n=n+1
+for _,W in ipairs(M.workouts) do assert(#W.levels==(W.key=="theory" and 5 or 8),W.key.." "..#W.levels) for _,w in ipairs(W.levels) do M.layout(w) n=n+1
  for _,s in ipairs(w.sections) do local id=W.key..w.level.." "..s.key
   chk(#s.bars==#s.why,id,"why",#s.bars,#s.why)
   for _,f in ipairs{"backing","harmony"} do if s[f] then chk(#s[f]==#s.bars,id,f,#s[f],#s.bars) end end
   if s.styles then chk(#s.styles*4==#s.bars-1,id,"styles") end
-  if W.key=="lead" then chk(s.backing,id,"no backing") end
+  if W.key=="lead" or W.key=="theory" and (w.level==1 or w.level==5 and s.key~="recall") then chk(s.backing,id,"no backing") end
   M.drums(s)
   for i,t in ipairs(s.bars) do local c=0 for _ in t:gsub("%[7%]",""):gmatch("%S+") do c=c+1 end chk(c==8 or c==16 or c==4 or (c==7 and t:find"%[7%]"),id,t) end
   for _,e in ipairs(s.events) do

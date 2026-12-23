@@ -9,7 +9,7 @@ From this folder:
 for f in pressstart2p/PressStart2P-Regular jersey10/Jersey10-Regular metalmania/MetalMania-Regular; do
   curl -fL --create-dirs -o "fonts/$f.ttf" "https://raw.githubusercontent.com/google/fonts/main/ofl/$f.ttf"
 done
-python3 bg.py          # bg0.png to bg3.png
+python3 bg.py          # bg0.png to bg4.png
 python3 sprites.py     # actors.png
 python3 ui.py          # icons.png, font_big.png, font_body.png and art.lua
 cp *.png art.lua "../../Reaper Practice/coach/art/"

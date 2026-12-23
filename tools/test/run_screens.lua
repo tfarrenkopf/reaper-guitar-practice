@@ -8,9 +8,9 @@ S() shot("title")
 press("help") shot("help") if has("helppage") then press("helppage") shot("help2") end key(27)
 press("trophies") shot("trophies") key(27)
 press("options") shot("options_title") press("option1") shot("tuning") press("back") press("back")
-press("map") for i = 1, 3 do press("world"..i) for _ = 1, 40 do S() end shot("map"..i) end
-for i, w in ipairs(E and {} or {"rhythm", "dyads", "lead"}) do
-  press("world"..i) press("level8") press("start") S() shot(w.."_level")
+press("map") for i = 1, 4 do press("world"..i) for _ = 1, 40 do S() end shot("map"..i) end
+for i, w in ipairs(E and {} or {"rhythm", "dyads", "lead", "theory"}) do
+  press("world"..i) press(i == 4 and "level5" or "level8") press("start") S() shot(w.."_level")
   if i == 1 then
     for k = 1, 2 do press("notes") shot("notes"..k) end press("notes")
     for k = 1, 3 do press("guide") shot("guide"..k) end

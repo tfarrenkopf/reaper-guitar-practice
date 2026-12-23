@@ -37,6 +37,7 @@ local function resume()
   start(l)
 end
 
+local function short(w) return (w.title:gsub("Dyads and triads", "Dyads"):gsub("Theory and jazz", "Theory")) end
 local function stars(n, x, y, gap)
   for i = 1, 3 do K.icon(i <= n and "star" or "staroff", x+(i-1)*(gap or 15), y) end
 end
@@ -79,7 +80,7 @@ local function title()
   local streak = G.streakNow()
   K.panel(x-10, y-10, w+20, 192, "gold")
   local items = {
-    {l and "Continue: "..l.title:gsub("Dyads and triads", "Dyads").." "..l.level or "Start playing", resume, "continue", "play", true},
+    {l and "Continue: "..short(l).." "..l.level or "Start playing", resume, "continue", "play", true},
     {"Pick a level", function() if l then pointAt(l) end walk.x = nil go("map") end, "map", "levels"},
     {"Song library", function() E.songs.enterList() end, "songs", "songs"},
     {"Metal drums", openDrums, "drums", "drums"},
@@ -106,42 +107,42 @@ end
 
 ---------------------------------------------------------------- map
 
-local function node(i, x0, w, top, tall)
-  local px = x0+(i-1)*w/7
+local function node(i, n, x0, w, top, tall)
+  local px = x0+(i-1)*w/(n-1)
   local wave = ({0.62, 0.95, 0.52, 0.30, 0.66, 0.98, 0.60, 0.88})[i]
   return floor(px), floor(top+tall*wave)
 end
 
 local function map()
   local w = M.workouts[pick.world]
-  local world = W[w.key]
+  local world, count = W[w.key], #w.levels
   K.scene(world.bg, 0, 0, K.w, K.h, 360, 0.18)
   back()
-  local tab = floor(min(170, (K.w-90)/3-6))
-  local tx = floor(K.w-10-3*(tab+6))
+  local tab = floor(min(170, (K.w-90)/#M.workouts-6))
+  local tx = floor(K.w-10-#M.workouts*(tab+6))
   for i, o in ipairs(M.workouts) do
     local wo = W[o.key]
     K.button(o.title, tx, 10, function()
       pick.world, pick.level = i, G.nextLevel(o).level walk.x = nil
     end, {w=tab, on=i == pick.world, color=wo.color, id="world"..i})
     local n = G.worldStars(o)
-    K.meter(tx, 32, tab, 5, n/24, K.rgb[wo.color])
+    K.meter(tx, 32, tab, 5, n/(3*#o.levels), K.rgb[wo.color])
     tx = tx+tab+6
   end
   K.text(world.name:upper(), 14, 46, world.color, "big")
-  K.text(G.worldStars(w).." of 24 stars", 14, 60, "quiet")
+  K.text(G.worldStars(w).." of "..3*count.." stars", 14, 60, "quiet")
 
   local ph = 112
   local top, tall = 150, K.h-ph-150-52
   local x0, wide = 52, K.w-52-84
   -- the boss waits at the end of the path
-  local bx, by = node(8, x0, wide, top, tall)
+  local bx, by = node(count, count, x0, wide, top, tall)
   local beat = K.motion and floor(K.t*2.2)%4 or 0
-  local done8 = G.clean(w.levels[8]) >= 2
-  K.actor(world.boss, beat, bx+12, by-10, done8 and 0.35 or 1)
-  for i = 1, 7 do
-    local ax, ay = node(i, x0, wide, top, tall)
-    local cx, cy = node(i+1, x0, wide, top, tall)
+  local done = G.clean(w.levels[count]) >= 2
+  K.actor(world.boss, beat, bx+12, by-10, done and 0.35 or 1)
+  for i = 1, count-1 do
+    local ax, ay = node(i, count, x0, wide, top, tall)
+    local cx, cy = node(i+1, count, x0, wide, top, tall)
     local steps = max(3, floor(math.sqrt((cx-ax)^2+(cy-ay)^2)/9))
     local lit = G.clean(w.levels[i]) >= 2
     for s = 2, steps-2 do
@@ -151,9 +152,9 @@ local function map()
   end
   local suggested = G.nextLevel(w)
   for i, l in ipairs(w.levels) do
-    local nx, ny = node(i, x0, wide, top, tall)
+    local nx, ny = node(i, count, x0, wide, top, tall)
     local clean = G.clean(l) >= 2
-    local boss = i == 8
+    local boss = i == count
     local icon = boss and (clean and "boss_done" or "boss_on") or (clean and "node_done" or world.node)
     local iw = K.iconSize(icon)
     local lit = K.area("level"..i, nx-22, ny-18, 44, 52, function() pick.level = i end, function() start(l) end)
@@ -172,8 +173,8 @@ local function map()
     end
   end
   -- the guitarist walks to the level you point at
-  local gx, gy = node(pick.level, x0, wide, top, tall)
-  gx, gy = gx-(pick.level == 8 and 62 or 0), gy-(pick.level == 8 and -14 or 16)
+  local gx, gy = node(pick.level, count, x0, wide, top, tall)
+  gx, gy = gx-(pick.level == count and 62 or 0), gy-(pick.level == count and -14 or 16)
   if not walk.x or not K.motion then walk.x, walk.y = gx, gy end
   local moving = math.abs(gx-walk.x)+math.abs(gy-walk.y) > 2
   walk.x, walk.y = walk.x+(gx-walk.x)*0.18, walk.y+(gy-walk.y)*0.18
@@ -213,6 +214,11 @@ local function describe(ev)
   local frets = {}
   for _, n in ipairs(ev.notes) do frets[#frets+1] = n[2] end
   local low, high = ev.notes[1][1], ev.notes[#ev.notes][1]
+  if low-high+1 > #ev.notes then                          -- a string in between stays quiet
+    local on = {}
+    for i, n in ipairs(ev.notes) do on[i] = n[1] end
+    return ev.label..", frets "..table.concat(frets, "-").." on strings "..table.concat(on, ", ", 1, #on-1).." and "..high
+  end
   return ev.label..", frets "..table.concat(frets, "-").." on strings "..low.." to "..high
 end
 
@@ -270,8 +276,8 @@ local function stage(cur)
   local x, right = 96, K.w-bw-8
   local y = 6
   local bx = K.button("Levels", x, y, function() if playing then E.stop() end pointAt(w) go("map") end, {id="map", sign="levels"})
-  K.text(w.title:gsub("Dyads and triads", "Dyads").." "..w.level, bx+6, y+5, world.color)
-  local nx = bx+14+K.measure(w.title:gsub("Dyads and triads", "Dyads").." "..w.level)
+  K.text(short(w).." "..w.level, bx+6, y+5, world.color)
+  local nx = bx+14+K.measure(short(w).." "..w.level)
   nx = nx+K.text(w.name, nx, y+5, "bone")+10
   if E.songs.pitch() ~= 0 then                            -- the page stays written in C standard
     local text = "For "..E.songs.tuningNow()
@@ -524,7 +530,7 @@ local function help()
   local lx, lw = x+16, pw-32
   local ty = y+12
   local list = {
-    {"The levels", "Three worlds of eight levels, all open. Each level builds on the one before it."},
+    {"The levels", "Four worlds, and every level is open. Each level builds on the one before it."},
     {"Recall, Learn, Build, Piece", "The four sections of a level. Recall repeats the last level. Learn is slow, with a guide guitar. Build repeats and gets faster. The Piece puts it all together."},
     {"Stars", "One for playing the Piece to the end, and one for each of two clean runs at the goal tempo. You are the judge: press Played it clean. The game can't hear you."},
     {"XP", "Points for playing: loops, more speed, Pieces and clean runs. They raise your rank."},
@@ -621,7 +627,7 @@ function X.key(ch)
     elseif s ~= "title" then go("title") end
     return
   end
-  if s == "map" and ch >= 49 and ch <= 56 then pick.level = ch-48 return end
+  if s == "map" and ch >= 49 and ch < 49+#M.workouts[pick.world].levels then pick.level = ch-48 return end
   if s ~= "stage" or not cur.workout or st.result then return end
   local c = ch >= 32 and ch < 127 and string.char(ch):lower() or ""
   if c == " " then E.toggle()

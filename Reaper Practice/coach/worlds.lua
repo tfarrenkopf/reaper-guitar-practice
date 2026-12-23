@@ -1,4 +1,4 @@
--- The three workouts as places, and one line on what each level teaches.
+-- The four workouts as places, and one line on what each level teaches.
 return {
   rhythm = {name="The Foundry", boss="rhythm", bg=1, color="ember", pick="pick_ember", node="node_ember", about={
     "Palm-muted chugs on the open low C, and three power chords that hit through them.",
@@ -27,4 +27,10 @@ return {
     "The full C minor scale. Two more notes, and a darker color.",
     "Two guitars in thirds. You play the low line and the harmony sits above it.",
     "C Phrygian, then a full solo over your own rhythm take from Rhythm 8."}},
+  theory = {name="The Observatory", boss="theory", bg=4, color="violet", pick="pick_violet", node="node_violet", about={
+    "Find C on every string, then measure other notes from it. The map that every chord and scale uses.",
+    "Root, third and seventh. Three notes are enough for a jazz chord, and few enough for distortion.",
+    "The seventh chord on each note of C minor. Some feel like home and some want to move.",
+    "Four-note chords on the top four strings, in four places, so that no change is a long jump.",
+    "Solo with the notes of each chord, and land on the note that says which chord it is."}},
 }

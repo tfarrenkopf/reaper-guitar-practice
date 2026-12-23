@@ -30,7 +30,7 @@ M.shapes = {
   Gf  = {root=7, label="G flipped", short="D-G",  notes={{5,9},{4,9}}},
 }
 
--- Triads on three neighbouring strings, written low string first.
+-- A chord shape, written low string first.
 local function shape(name, label, root, list)
   local notes = {}
   for str, fret in list:gmatch("(%d)/(%d+)") do notes[#notes+1] = {tonumber(str), tonumber(fret)} end

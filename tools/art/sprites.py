@@ -164,8 +164,29 @@ def crow(fr):
         out.append((r,'bone'));return out
     m={'fea':('06070f 0f1224 1b2140 2d3763 4a5a90 7f95c4',.35,9),'fea2':('05060c 0c0e1c 151a33 232c50 3b4977',.25,9),'horn':('17131c 332a35 5c4c52 94806f cdb994 f3e6c2',.4,12),'bone':(BONE,.25,12),'bolt':('6fc7ff c4efff ffffff',0,8)}
     return render(sc,132,104,39,.14,m,rimc=(150,205,255),rim=(.8,.5,-.2),glow={'bolt':lambda p,n:.2+.8*n[...,2]})
+def orrery(fr):
+    b=[0,.03,.06,.03][fr];ph=fr*np.pi/8
+    def sc(p):
+        q=p-V(0,.12+b,0);out=[]
+        w=np.sin(q[...,0]*8+1)*np.sin(q[...,1]*9)*np.sin(q[...,2]*7+2)*.03
+        moon=ball(q,(0,0,0),.60)+w
+        for c,r in(((-.36,.36,.36),.13),((.10,.50,.34),.09),((.44,-.22,.38),.10),((-.44,-.22,.36),.08)): moon=np.maximum(moon,-ball(q,c,r))
+        eye=np.minimum(ell(q,(-.22,.10,.54),(.15,.13,.22)),ell(q,(.22,.10,.54),(.15,.13,.22)));eye=np.maximum(eye,(q[...,1]-.14-(np.abs(q[...,0])-.22)*.7)*.8)
+        mouth=np.maximum(np.maximum(ell(q,(0,-.20,.52),(.32,.20,.22)),-ell(q,(0,-.09,.6),(.36,.17,.4))),-9)
+        moon=np.maximum(np.maximum(moon,-eye),-mouth);out.append((moon,'moon'))
+        out.append((np.minimum(ball(q,(-.22,.08,.40),.13),ball(q,(.22,.08,.40),.13)),'glow'));out.append((ell(q,(0,-.20,.36),(.28,.16,.12)),'glow'))
+        for k,(R,tx,tz) in enumerate(((.92,1.22,.34),(1.14,1.30,-.30))):          # two tilted hoops, each with a planet on it
+            z=rz(q,tz);c,s=np.cos(tx),np.sin(tx);t=np.stack([z[...,0],c*z[...,1]+s*z[...,2],-s*z[...,1]+c*z[...,2]],-1)
+            out.append((tor(t,(0,0,0),R,.036),'brass'));a=ph*(1 if k else -1)*4+(2.2 if k else .5)
+            out.append((ball(t,(R*np.cos(a),R*np.sin(a),0),.13 if k else .10),'red' if k else 'blue'))
+        out.append((np.minimum(cyl(q,(0,.72,0),.05,.16),ball(q,(0,.94,0),.085)),'brass'))
+        out.append((np.minimum(cyl(q,(0,-.80,0),.06,.24),np.minimum(cyl(q,(0,-1.04,0),.30,.05,.02),cyl(q,(0,-.95,0),.16,.06,.02))),'brass'))
+        return out
+    m={'moon':('120c22 251a3e 43306a 6b4f98 9d7fc4 cfb4e2 f4e6f6',.25,10),'brass':('241608 50330f 8c611e c89638 f2ce70 fff3c0',.65,14),'glow':('f0ac50 ffd45c fff2ae ffffff',0,8),
+       'red':('3a0c18 7c1f2c c8443c f58a5c ffd0a0',.5,12),'blue':('0c1c3a 1c4474 3c84b8 84c8e6 e0f6ff',.5,12)}
+    return render(sc,104,104,38,.0,m,rimc=(214,176,255),rim=(.8,.5,-.2),glow={'glow':lambda p,n:.25+.7*n[...,2]})
 if __name__=='__main__':
-    rows=[[hero(f,(255,196,110)) for f in range(4)],[slag(f) for f in range(4)],[bell(f) for f in range(4)],[crow(f) for f in range(4)]]
+    rows=[[hero(f,(255,196,110)) for f in range(4)],[slag(f) for f in range(4)],[bell(f) for f in range(4)],[crow(f) for f in range(4)],[orrery(f) for f in range(4)]]
     w=max(sum(i.shape[1] for i in r) for r in rows);h=sum(r[0].shape[0] for r in rows);A=np.zeros((h,w,4),np.uint8);y=0
     for r in rows:
         x=0

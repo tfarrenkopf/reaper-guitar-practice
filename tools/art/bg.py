@@ -199,5 +199,40 @@ def spire():
     f=yy>=top;g=np.gradient(fbm(H,W,16,30,70,6,.6));v=.4+(g[1]*-1-g[0]*.9)*13-(yy-310)/110+np.exp(-(yy-top)/2)*.6
     near[...]=rgba(ramp(v.clip(0,1),'05070f 0a0e1b 131a2e 222d49 3c4d70 7288a4 d4e2e8'),f)
     save([sky,far,mid,near],'bg3.png')
-for f in (title,foundry,hall,spire):
+def observatory():
+    pal='07050f 0e0a1e 181233 261b4c 392969 543b8a 7955a8 a47cc4 d0abd8 f1d8e6'
+    # night sky with the milky way running across it
+    band=np.exp(-(((yy-150)+(xx-352)*.32)/(34+fbm(H,W,3,5,12)*46))**2);cl=fbm(H,W,9,13,31,6,.58)
+    sky=opaque(ramp((.10+yy/620+band*(cl*1.05-.18)+(fbm(H,W,4,7,3)-.5)*.16).clip(0,1),pal,1.))
+    stars(sky,520,8,270,[(226,206,255),(166,136,214),(255,232,196)])
+    # constellations: a line of stars for each string of a chord
+    r=np.random.RandomState(4)
+    for pts in ([(392,64),(430,42),(470,70),(520,52),(548,92)],[(600,60),(630,104),(676,92),(660,140),(630,104)],[(60,44),(98,74),(140,58),(166,98)]):
+        for (x0,y0),(x1,y1) in zip(pts[:-1],pts[1:]):
+            n=int(np.hypot(x1-x0,y1-y0)/4)
+            for k in range(1,n): sky[int(y0+(y1-y0)*k/n),int(x0+(x1-x0)*k/n)]=(121,85,168,255)
+        for x,y in pts:
+            sky[y-1:y+2,x-1:x+2]=(208,171,216,255);sky[y,x-2:x+3]=(241,216,230,255);sky[y-2:y+3,x]=(241,216,230,255);sky[y,x]=(255,250,235,255)
+    far,_=mountains(262,40,5,71,'120d26 1d1539 2d2154 443276 62499a 8b6cba bb9ad6',light=(-1,-.5),fade=250,sharp=True)
+    mid=np.zeros((H,W,4));n=fbm(H,W,40,60,55,5,.6)
+    # the observatory: a drum of stone under a copper dome, with a telescope looking out
+    cx,base=236,300;cy,R=196,64
+    drum=(np.abs(xx-cx)<R-4)&(yy>=cy)&(yy<base+20);q=(xx-cx)/R;course=(yy.astype(int)%12==0)|(((xx.astype(int)+(yy.astype(int)//12%2)*11)%22)==0)
+    mid[drum]=rgba(ramp((.46-q*.36+(n-.5)*.5-course*.13).clip(0,1),'0b0818 17102c 271d47 3d2e68 5b488c 8570b2'),drum)[drum]
+    dome=(np.hypot(xx-cx,yy-cy)<R)&(yy<cy);nx=(xx-cx)/R;ny=(yy-cy)/R;nz=np.sqrt((1-nx**2-ny**2).clip(0,1))
+    rib=np.abs(((np.arctan2(nx,nz.clip(.02))/np.pi*9)%1)-.5)>.44
+    mid[dome]=rgba(ramp((.16+(-nx*.5-ny*.6+nz*.45)*.62-rib*.18+(n-.5)*.22).clip(0,1),'120c22 2a1a3c 4d2d55 7c4a63 b17a6e e0b98c fff0c8'),dome)[dome]
+    slit=dome&(np.abs(xx-(cx+16-(yy-cy)*.12))<9)&(yy>cy-60);mid[slit]=rgba(ramp((.95-(cy-yy)/90+(n-.5)*.2).clip(0,1),'6b3a3a b8683a f0ac50 ffdc92 fff6d8'),slit)[slit]
+    ax,ay=cx+16,cy-30;dx,dy=.62,-.785;t=(xx-ax)*dx+(yy-ay)*dy;u=-(xx-ax)*dy+(yy-ay)*dx
+    for a0,a1,wd in((-14,34,6),(34,62,8),(62,66,10)):
+        k=(t>=a0)&(t<a1)&(np.abs(u)<wd);mid[k]=rgba(ramp((.55-u/wd*.42).clip(0,1),'0e0a1c 2b2044 5a4778 9a83ad e2cfe0'),k)[k]
+    ring=(np.abs(xx-cx)<R+3)&(np.abs(yy-cy)<4);mid[ring]=rgba(ramp((.62-q*.4-(yy-cy)*.08).clip(0,1),'1c1230 4d2d55 8a5668 d29a7c ffe2b0'),ring)[ring]
+    for x in(-38,-14,34):
+        k=(np.abs(xx-cx-x)<4)&(yy>232)&(yy<254)|(np.hypot(xx-cx-x,yy-232)<4);mid[k]=(255,214,132,255)
+    k=(np.abs(xx-cx-10)<9)&(yy>272)&(yy<base+20)|(np.hypot(xx-cx-10,yy-272)<9);mid[k]=(240,172,80,255)
+    near=np.zeros((H,W,4));top=ridge(W,316,14,8,23,7,.6);top=np.where(np.abs(np.arange(W)-cx)<96,np.minimum(top,304),top)
+    f=yy>=top;g=np.gradient(fbm(H,W,16,30,90,6,.6));v=.36+(g[1]*-1-g[0]*.9)*12-(yy-306)/110+np.exp(-(yy-top)/2)*.5
+    near[...]=rgba(ramp(v.clip(0,1),'06040d 0d0919 181130 291e4a 443469 75609a c3a6d2'),f)
+    save([sky,far,mid,near],'bg4.png')
+for f in (title,foundry,hall,spire,observatory):
     if len(sys.argv)<2 or f.__name__ in sys.argv[1:]: f()
