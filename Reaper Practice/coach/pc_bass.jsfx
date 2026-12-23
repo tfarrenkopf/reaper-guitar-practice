@@ -1,0 +1,115 @@
+desc:Practice Coach bass
+// Plucked-string synth. Pitch wheel range is two half-steps.
+// Notes with velocity 64 or lower are palm-muted.
+slider1:1<0,1,1{Guitar,Bass}>Instrument
+slider2:50<0,100,1>Drive
+slider3:-18<-60,0,0.5>Volume (dB)
+
+in_pin:none
+out_pin:left
+out_pin:right
+
+@init
+NV = 8; BL = 8192; QMAX = 256;
+bufs = 0;
+v_on = NV*BL; v_len = v_on+NV; v_damp = v_len+NV; v_g = v_damp+NV; v_lp = v_g+NV;
+v_note = v_lp+NV; v_exc = v_note+NV; v_amp = v_exc+NV; v_age = v_amp+NV; v_nlp = v_age+NV;
+v_freq = v_nlp+NV; v_env = v_freq+NV; v_comp = v_env+NV;
+q_off = v_comp+NV; q_note = q_off+QMAX; q_vel = q_note+QMAX;
+memset(v_on, 0, NV*13);
+bend = 1; bendTo = 1;
+pos = 0; clock = 0; qn = 0;
+
+function sat(x) local(e) (
+  x = max(-9, min(9, x));
+  e = exp(2*x);
+  (e-1)/(e+1);
+);
+function decay(f, t60) ( 10^(-3/(f*t60)) );
+function note_off(n) local(i) (
+  i = 0;
+  loop(NV,
+    v_on[i] && v_note[i] == n ? ( v_g[i] = min(v_g[i], decay(v_freq[i], 0.09)); v_note[i] = -1; );
+    i += 1;
+  );
+);
+function note_on(n, vel) local(i, best, f, mute, d) (
+  note_off(n);
+  best = 0; i = 0;
+  loop(NV,
+    !v_on[i] ? ( v_on[best] ? (best = i;); ) : ( v_on[best] && v_age[i] < v_age[best] ? (best = i;); );
+    i += 1;
+  );
+  i = best;
+  f = 440*2^((n-69)/12);
+  mute = vel <= 64;
+  d = mute ? 0.72 : (slider1 ? 0.3 : 0.2);
+  memset(bufs+i*BL, 0, BL);
+  v_on[i] = 1; v_note[i] = n; v_freq[i] = f; v_damp[i] = d;
+  v_g[i] = decay(f, mute ? 0.28 : (slider1 ? 5 : 7));
+  v_len[i] = srate/f; v_comp[i] = d/(1-d);
+  v_lp[i] = 0; v_nlp[i] = 0; v_env[i] = 1;
+  v_exc[i] = floor(srate/f);
+  v_amp[i] = mute ? 0.85 : vel/127;
+  clock += 1; v_age[i] = clock;
+);
+
+@slider
+vol = 10^(slider3/20);
+drive = slider1 ? 1.5+slider2*0.08 : 2+slider2*0.6;
+hpa = exp(-2*$pi*(slider1 ? 25 : 110)/srate);
+lpa = 1-exp(-2*$pi*(slider1 ? 2200 : 4200)/srate);
+hpb = exp(-2*$pi*(slider1 ? 25 : 70)/srate);
+
+@block
+qn = 0; qi = 0; bpos = 0;
+while (midirecv(mo, m1, m2, m3)) (
+  st = m1 & 0xF0;
+  (st == 0x90 || st == 0x80) && qn < QMAX ? (
+    q_off[qn] = mo; q_note[qn] = m2; q_vel[qn] = st == 0x90 ? m3 : 0; qn += 1;
+  );
+  st == 0xE0 && qn < QMAX ? (
+    q_off[qn] = mo; q_note[qn] = -1; q_vel[qn] = 2^(((m3*128+m2)-8192)/8192*2/12); qn += 1;
+  );
+  st == 0xB0 && (m2 == 123 || m2 == 120) ? ( i = 0; loop(NV, v_g[i] = min(v_g[i], 0.5); i += 1; ); );
+  midisend(mo, m1, m2, m3);
+);
+
+@sample
+while (qi < qn && q_off[qi] <= bpos) (
+  q_note[qi] < 0 ? ( bendTo = q_vel[qi]; ) :
+  q_vel[qi] > 0 ? note_on(q_note[qi], q_vel[qi]) : note_off(q_note[qi]);
+  qi += 1;
+);
+bpos += 1;
+bend += (bendTo-bend)*0.002;
+
+mix = 0; i = 0;
+loop(NV,
+  v_on[i] ? (
+    b = bufs+i*BL;
+    rp = pos - min(BL-4, v_len[i]/bend - v_comp[i]); rp < 0 ? rp += BL;
+    r0 = floor(rp); fr = rp-r0; r1 = r0+1; r1 >= BL ? r1 = 0;
+    y = b[r0]*(1-fr) + b[r1]*fr;
+    v_lp[i] = y*(1-v_damp[i]) + v_lp[i]*v_damp[i];
+    x = v_lp[i]*v_g[i];
+    v_exc[i] > 0 ? (
+      v_nlp[i] += 0.45*((rand(2)-1) - v_nlp[i]);
+      x += v_nlp[i]*v_amp[i];
+      v_exc[i] -= 1;
+    );
+    b[pos] = x;
+    mix += x;
+    v_env[i] = max(abs(x), v_env[i]*0.9995);
+    v_env[i] < 0.0004 ? v_on[i] = 0;
+  );
+  i += 1;
+);
+pos += 1; pos >= BL ? pos = 0;
+
+h1 = hpa*(h1 + mix - h1x); h1x = mix;
+s = sat(h1*drive*0.5);
+slider1 ? s = s*1.6 + mix*1.6 : s = sat((s + 0.08)*2.2) - 0.174;
+c1 += lpa*(s-c1); c2 += lpa*(c1-c2); c3 += lpa*(c2-c3);
+h2 = hpb*(h2 + c3 - h2x); h2x = c3;
+spl0 = spl1 = h2*vol;

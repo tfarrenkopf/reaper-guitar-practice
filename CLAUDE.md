@@ -1,0 +1,26 @@
+# Practice Coach
+
+Play-along guitar workouts for REAPER: Lua ReaScript plus three JSFX synths, no build step. The app is the
+`Reaper Practice/` folder. Read `docs/how-it-works.md` before changing code or levels.
+
+## Check
+
+`lua5.4 tools/check.lua` from the top of the repo (on Debian or Ubuntu: `apt-get install lua5.4`). REAPER itself is not available in a cloud
+session, so say plainly what was and wasn't seen in REAPER.
+
+## Decisions already made
+
+- Tuning is C standard. Style is metal: Baroness, Converge, Gojira, Chat Pile, Kyuss, Netherwilds.
+- Sheet music must follow standard notation rules.
+- Notes: All is the default in every part, Recall included. Hiding notes is only ever the player's choice.
+- Every level is open from the start. Star 1 is for playing the piece to the end, stars 2 and 3 are clean passes at the goal tempo.
+- The player judges clean passes. The game does not listen to the guitar. Early/late timing feedback is an idea only: ask first.
+- Everything happens in one window. Guitar Tab View is only the note editor.
+- Don't read or copy code from A-intheCode/ReaperNotator. Its licence bars that.
+
+## Care
+
+- Changing a level's bars makes its saved project stale. Projects can hold the player's recordings, so never delete one unasked.
+- Don't rename ExtState keys or workout keys: they hold the player's progress.
+- Keep the licence files, and never commit `Projects/` or recordings.
+- For a release, raise the version in both places at the top of `Practice Coach.lua`, and in `README.md`.

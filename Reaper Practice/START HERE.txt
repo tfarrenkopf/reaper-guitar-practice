@@ -1,0 +1,68 @@
+PRACTICE COACH - 24 levels in three workouts
+
+SET UP (once)
+1. Keep this whole folder together, somewhere permanent such as Documents.
+2. In REAPER: Actions > Show action list > New action > Load ReaScript.
+   Pick "Practice Coach.lua" in this folder, then run it.
+   For a button: right-click an empty spot on the main toolbar > Customize
+   toolbar > Add, and choose Practice Coach. One click opens the window, the
+   next closes it.
+3. Choose Pick a lesson. The first time you start a level, it builds a project
+   for it and saves it in the Projects folder here. It also copies three small
+   sound files into REAPER's Effects/PracticeCoach folder.
+
+THE GAME
+- Three worlds: The Foundry (Rhythm), The Sunken Hall (Dyads and triads) and
+  The Storm Spire (Lead). Every level is open from the start.
+- One star for playing the piece to the end, one for each clean pass at the
+  goal tempo. You judge what is clean. The game does not listen to your guitar.
+- Loops, faster tempos, pieces and clean passes earn XP, which raises your rank.
+  Trophies shows your medals, time played and days in a row.
+- Clean passes from earlier versions are kept.
+- Keys: Space play or stop, 1 to 4 pick a part, - and + tempo, N notes, G guide,
+  V view, C clean pass, Esc back. Arrows and Enter work on every button.
+- View: Stage shows the neck and chord boxes. Sheet gives the music more room.
+
+READING THE MUSIC
+- Lines of two bars. A line you have already played turns over to show what
+  comes next.
+- Treble clef with a small 8, as usual for guitar: it sounds an octave lower
+  than written. Pitches are the real ones in C standard. Three flats: C minor.
+- Square bracket: down-stroke. V: up-stroke. P.M.: palm mute.
+- H hammer-on, P pull-off, slanted line slide, arrow to "full" whole-step bend,
+  wavy line vibrato.
+- Slashes in place of notes: play from memory, rhythm only.
+
+YOUR GUITAR
+- These are under More. Guitar input: 1 or 2, matching the Focusrite socket the ToneX is in.
+- "Hear guitar through REAPER" starts Off, for people who use Direct Monitor on
+  the Focusrite. If you can't hear yourself, turn one of them on, not both.
+
+PLAYING
+- Space starts and stops. Each section begins with four clicks.
+- Map goes back to the levels.
+- Recall (from level 2): the last level's riff again. Set Notes to Hidden to
+  play it from memory.
+- Learn: slow loop with the guide guitar.
+- Build: the guide plays the part with you, then you play it alone. Tempo rises 5 BPM each
+  loop until the target.
+- Piece: a short tune with a beginning and an end, without the guide. Set Guide
+  to On to hear it first.
+- Notes: All, Home only, Hidden. This is for playing from memory.
+- Clean pass: press it after a clean run at the target tempo. Two in a row and
+  you are ready for the next level.
+- To record yourself, pick Piece and press Rec.
+
+YOUR OWN SONG
+- In Rhythm level 8, pick Piece and press Rec. When it ends, open More and press
+  "Send my take".
+- In Lead level 8, open More and press "Use my take". Your recording replaces the
+  backing guitar in the piece.
+
+Guitar Tab View is by SPRILL22, MIT licence. Its staff drawing was changed here.
+https://github.com/sprill22/reaper-guitar-tab-view
+
+Guitar Tab View opens from More > Note editor.
+
+Music symbols are from Bravura by Steinberg, SIL Open Font License.
+Pixel fonts: Press Start 2P, Jersey 10 and Metal Mania, SIL Open Font License.

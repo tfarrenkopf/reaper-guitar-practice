@@ -1,0 +1,15 @@
+# Built on your computer by Practice Coach: REAPER projects, recordings and peaks
+/Reaper Practice/Projects/
+*.rpp
+*.rpp-bak
+*.RPP
+*.wav
+*.flac
+*.mp3
+*.reapeaks
+# Made while working on the art
+/tools/art/fonts/
+/tools/art/*.png
+/tools/art/art.lua
+__pycache__/
+*.zip
