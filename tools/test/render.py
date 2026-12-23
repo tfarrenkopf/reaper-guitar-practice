@@ -3,7 +3,7 @@ import sys,glob
 from PIL import Image,ImageDraw,ImageFont
 import os
 R=os.environ['PC_SRC']+'/coach/'
-I={20:R+'symbols.png',11:R+'glyphs.png',12:R+'art/bg0.png',13:R+'art/bg1.png',14:R+'art/bg2.png',15:R+'art/bg3.png',16:R+'art/actors.png',17:R+'art/icons.png',18:R+'art/font_big.png',19:R+'art/font_body.png'}
+I={20:R+'symbols.png',11:R+'glyphs.png',12:R+'art/bg0.png',13:R+'art/bg1.png',14:R+'art/bg2.png',15:R+'art/bg3.png',21:R+'art/bg4.png',16:R+'art/actors.png',17:R+'art/icons.png',18:R+'art/font_big.png',19:R+'art/font_body.png'}
 I={k:Image.open(v).convert('RGBA') for k,v in I.items()}
 F=(glob.glob("/usr/share/fonts/truetype/liberation*/LiberationSans-Regular.ttf")+glob.glob("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"))[0]
 W,H=int(sys.argv[1]),int(sys.argv[2])

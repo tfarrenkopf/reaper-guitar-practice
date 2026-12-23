@@ -8,7 +8,7 @@ From the top of the repo, run `tools/test/run.sh "Reaper Practice" COMMAND`. For
 |---|---|---|
 | `levels` | `check_levels.lua` | Level data: bar and "why" counts, backing, scale notes. Look for `bad 0`. |
 | `engraving` | `check_engraving.lua` | Notation rules in every bar and Notes mode. Look for `bad 0`. |
-| `all` | `run_all_levels.lua` | Clicks through all 24 levels and plays each part. Ends with `ALL OK 24`. Takes about 3 minutes. Also try 660x430, 1080x720 and 3440x1360. |
+| `all` | `run_all_levels.lua` | Clicks through all 29 levels and plays each part. Ends with `ALL OK 29`. Takes about 3 minutes. Also try 660x430, 1080x720 and 3440x1360. |
 | `tabview` | `check_tabview.lua` | Opens each level's guide in the bundled Guitar Tab View. Look for `fallbacks 0`. |
 | `shots` | `shots.lua`, `render.py` | Saves pictures of the screens as PNG files. |
 | `switch` | `run_switch.lua` | Builds every level without the plugins, then reopens it with them: tracks move over once, and other effects, recordings and unsaved work are left alone. |

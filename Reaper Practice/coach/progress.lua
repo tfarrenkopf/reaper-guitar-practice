@@ -65,7 +65,7 @@ G.medals = {
   {"anvil", "The Foundry", "Clear every level of Rhythm", function() return allClean(world("rhythm")) end},
   {"bell",  "The Sunken Hall", "Clear every level of Dyads and triads", function() return allClean(world("dyads")) end},
   {"crow",  "The Storm Spire", "Clear every level of Lead", function() return allClean(world("lead")) end},
-  {"crown", "Headliner", "Clear all 24 levels",
+  {"crown", "Headliner", "Clear every level",
     function() for _, w in ipairs(M.workouts) do if not allClean(w) then return false end end return true end},
 }
 function G.has(m) return num("medal_"..m[1]) > 0 end

@@ -1,4 +1,4 @@
-REAPER GUITAR PRACTICE - 24 levels in three workouts
+REAPER GUITAR PRACTICE - 29 levels in four workouts
 
 SET UP (once)
 1. Keep this whole folder together, somewhere permanent such as Documents.
@@ -12,8 +12,8 @@ SET UP (once)
    sound files into REAPER's Effects/PracticeCoach folder.
 
 THE GAME
-- Three worlds: The Foundry (Rhythm), The Sunken Hall (Dyads and triads) and
-  The Storm Spire (Lead). Every level is open from the start.
+- Four worlds: The Foundry (Rhythm), The Sunken Hall (Dyads and triads), The Storm
+  Spire (Lead) and The Observatory (Theory and jazz). Every level is open from the start.
 - One star for playing the piece to the end, one for each clean run at the
   goal tempo. You judge what is clean. The game does not listen to your guitar.
 - Loops, faster tempos, pieces and clean runs earn XP, which raises your rank.

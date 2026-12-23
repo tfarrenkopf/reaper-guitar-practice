@@ -1,16 +1,17 @@
 # Reaper Guitar Practice
 
 Play-along guitar workouts for [REAPER](https://www.reaper.fm/), presented as a retro game in one window.
-There are 24 metal-flavoured levels in C standard (C F Bb Eb G C), in three workouts that each build on themselves:
+There are 29 metal-flavoured levels in C standard (C F Bb Eb G C), in four workouts that each build on themselves:
 
 | World | Workout | Teaches |
 | --- | --- | --- |
 | The Foundry | Rhythm | Palm mutes, accents, gallops, swing, 7/8, tremolo picking |
 | The Sunken Hall | Dyads and triads | Fifths, thirds, sixths, tritones, triads and CAGED shapes |
 | The Storm Spire | Lead | C minor pentatonic, blues, natural minor and Phrygian, bends and phrasing |
+| The Observatory | Theory and jazz | Finding notes on the neck, seventh chords, chords of the key, drop 2 shapes, arpeggios. Three more levels are planned |
 
 Every level shows standard notation, tab, the fretboard, chord boxes and a line on why each part is there.
-A band plays along, through Dexed and MT Power Drum Kit or small built-in synths. Current version: 2.10.0.
+A band plays along, through Dexed and MT Power Drum Kit or small built-in synths. Current version: 2.11.0.
 
 A **practice board** keeps what you want to practice, what you are practicing and what is done, for levels and songs alike.
 
