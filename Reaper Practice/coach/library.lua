@@ -7,6 +7,9 @@
 --                          not come in has no song, but the reason. "-" is one the player took off that list.
 --   folders to import.txt  one line per import: folder, state, files done, files found. No state is one that
 --                          runs by itself, "paused" waits for the player, "away" could not be reached.
+--   duplicates.txt         songs that were compared with those like them: folder, the song it is a copy of, and an
+--                          empty field. A copy is left out of the list, but its folder stays. Without a copy the
+--                          field is empty, and "-" is a song the player put back, which stays.
 --   genres and types.txt   what the player chose: folder, genre, type, and an empty field that shows the line is
 --                          whole. An empty choice is one the library makes by itself, "-" is no genre.
 -- In all of these the last line for a folder or path counts. A line without its end was cut off by a crash.
@@ -18,9 +21,9 @@ local r = reaper
 local max = math.max
 local D = dofile(tools.here.."import"..tools.sep.."describe.lua")(L, tools.plain)
 local sep = tools.sep
-local B = {songs={}, print=D.print}                       -- songs: sorted by name
+local B = {songs={}, left=0, print=D.print}                     -- songs: sorted by name
 local CATALOG, DONE, QUEUE = ROOT..sep.."library.txt", ROOT..sep.."imported files.txt", ROOT..sep.."folders to import.txt"
-local OWN = ROOT..sep.."genres and types.txt"
+local OWN, DOUBLES = ROOT..sep.."genres and types.txt", ROOT..sep.."duplicates.txt"
 local byFolder, byPrint, taken = {}, {}, {}
 local readImports, looked, origin                         -- origin: the file a song came from, by its folder
 
@@ -110,19 +113,27 @@ local function insert(song)                               -- at its place among 
 end
 
 local own = {}                                            -- the player's genre and type, by folder
+local double = {}                                         -- what duplicates.txt says, by folder
+local allCompared = false                                 -- until a song comes in
 local function read()
   local seen, n = {}, 0
   for line in lines(CATALOG) do
     local folder, fav, file, print, title, about = line:match("^([^\t]+)\t([01])\t([^\t]+)\t(%x*)\t([^\t]+)\t([^\t]*)$")
     if folder then
-      local age = seen[folder] and seen[folder].age
+      local was = seen[folder]
+      local age = was and was.age
+      local edited = was and (was.edited or was.title ~= title or was.about ~= "" and was.about ~= about)
       if not age then n = n+1 age = n end
-      seen[folder] = {folder=folder, favorite=fav == "1", file=file ~= "-" and file or nil, print=print ~= "" and print or nil, title=title, about=about, age=age}
+      seen[folder] = {folder=folder, favorite=fav == "1", file=file ~= "-" and file or nil, print=print ~= "" and print or nil, title=title, about=about, age=age, edited=edited or nil}
     end
   end
   for line in lines(OWN) do
     local folder, genre, kind = line:match("^([^\t]+)\t([^\t]*)\t([^\t]*)\t$")
     if folder then own[folder] = {genre ~= "" and genre or nil, kind ~= "" and kind or nil} end
+  end
+  for line in lines(DOUBLES) do
+    local folder, of = line:match("^([^\t]+)\t([^\t]*)\t$")
+    if folder then double[folder] = of end
   end
   count = max(count, n)
   return seen
@@ -152,7 +163,6 @@ function B.refresh(soon)
         if own[folder] then song.ownGenre, song.ownKind = own[folder][1], own[folder][2] end
         index(song)
       end
-      list[#list+1] = song
     end
   end
   for folder, song in pairs(byFolder) do
@@ -161,13 +171,16 @@ function B.refresh(soon)
       if song.print then byPrint[song.print][folder] = nil end
     end
   end
-  B.songs = list
+  for _, song in pairs(byFolder) do if not B.isDouble(song) then list[#list+1] = song end end
+  B.songs, stale = list, true
+  B.left = #B.doubles()                                   -- how many copies are not in the list
   sorted()
 end
 
 -- Saves a song's fields. It adds the song if the folder is new.
 function B.put(folder, fields)
   local song = byFolder[folder]
+  if song and (fields.title and fields.title ~= song.title or fields.about and song.about ~= "" and fields.about ~= song.about) then song.edited = true end
   local new = not song
   local name = song and song.title
   song = song or {folder=folder, title=folder, about=""}
@@ -176,9 +189,128 @@ function B.put(folder, fields)
     return false
   end
   if new or fields.title or fields.about or fields.print then index(song) end
-  if new then byFolder[folder], taken[folder:lower()] = song, true insert(song)
+  if new then
+    byFolder[folder], taken[folder:lower()], allCompared = song, true, false
+    insert(song)
   elseif song.title ~= name then sorted() end
   return song
+end
+
+---------------------------------------------------------------- the same tab more than once
+
+-- The print finds files with exactly the same music. This finds those that differ in a few bars: tabs that somebody
+-- corrected a little, or saved again under another name. Only songs with the same name, or with the same tempo,
+-- length and tuning, are compared. Other tabs of a song stay.
+
+-- The song this one is a copy of, as long as that is there.
+function B.isDouble(song)
+  local of = double[song.folder]
+  of = of and of ~= "" and of ~= "-" and byFolder[of]
+  return of and of ~= song and of or nil
+end
+local function saveDoubles(list)                          -- {{folder, of}, ...}
+  local text = {}
+  for i, d in ipairs(list) do text[i] = d[1].."\t"..d[2].."\t" end
+  if #text > 0 and not add(DOUBLES, table.concat(text, "\n")) then return false end
+  for _, d in ipairs(list) do double[d[1]] = d[2] end
+  return true
+end
+-- The songs that were left out: {{song=, of=}, ...}.
+function B.doubles()
+  local out = {}
+  for _, song in pairs(byFolder) do
+    local of = B.isDouble(song)
+    if of then out[#out+1] = {song=song, of=of} end
+  end
+  table.sort(out, function(a, b) return before(a.song, b.song) end)
+  return out
+end
+function B.putBack(folder)
+  local song = byFolder[folder]
+  local of = song and B.isDouble(song)
+  if not of then return true end
+  if not saveDoubles({{folder, "-"}, {of.folder, "-"}}) then return false end
+  insert(song)
+  stale, B.left = true, #B.doubles()
+  return true
+end
+-- A song the player did something with is never left out.
+local function mine(song)
+  return song.favorite or song.ownGenre or song.ownKind or song.edited or double[song.folder] == "-" or B.built(song.folder)
+    or tools.keep and tools.keep(song.folder)
+end
+-- Songs that may be the same: by name, and by tempo, length and tuning. Only groups with one that wasn't compared.
+local function groups()
+  local by, out = {}, {}
+  local function put(k, song) by[k] = by[k] or {} table.insert(by[k], song) end
+  for _, song in ipairs(B.songs) do
+    if song.file then
+      local name = key(song.title):gsub("%b()", ""):gsub("%f[%w]ver%.? ?%d+", ""):gsub("%f[%w]the%f[%W]", ""):gsub("[^%w]", "")
+      if name ~= "" then put("name "..name, song) end
+      local facts = song.about:match("%d+ BPM, %d+:%d%d, [^.]+")
+      if facts then put("facts "..facts, song) end
+    end
+  end
+  for _, group in pairs(by) do
+    local new = false
+    for _, song in ipairs(group) do new = new or double[song.folder] == nil end
+    if new and #group > 1 then out[#out+1] = group end
+  end
+  return out
+end
+-- The next step of the comparison: reads one song, or decides once all are read.
+local function compare(check)
+  check.at = check.at+1
+  local song = check.songs[check.at]
+  if song then
+    local data = B.data(song)
+    local ok, set, n = pcall(function()
+      local raw = data and L.read(data)
+      if raw then return D.bars(raw) end
+    end)
+    if ok and set then check.bars[song] = {set, n} end
+    return
+  end
+  local out, list = {}, {}
+  for _, group in ipairs(check.groups) do
+    local own = {}
+    for _, s in ipairs(group) do own[s] = mine(s) and true or false end
+    table.sort(group, function(a, b)                      -- which to keep: the player's own, then the fullest, then the oldest
+      if own[a] ~= own[b] then return own[a] end
+      local x, y = check.bars[a] and check.bars[a][2] or 0, check.bars[b] and check.bars[b][2] or 0
+      if x ~= y then return x > y end
+      return a.age < b.age
+    end)
+    local kept = {}
+    for _, s in ipairs(group) do
+      local x = check.bars[s]
+      if x and not out[s] then
+        for _, k in ipairs(own[s] and {} or kept) do
+          local y = check.bars[k]
+          if D.alike(x[1], x[2], y[1], y[2]) then out[s] = k break end
+        end
+        if not out[s] then kept[#kept+1] = s end
+      end
+    end
+  end
+  local function last(s) while out[s] do s = out[s] end return s end   -- a copy of a copy
+  for _, s in ipairs(check.songs) do
+    if out[s] then list[#list+1] = {s.folder, last(s).folder} check.found = check.found+1
+    elseif double[s.folder] == nil then list[#list+1] = {s.folder, ""} end
+  end
+  if not saveDoubles(list) then return "broken" end
+  local left = {}
+  for _, s in ipairs(B.songs) do if not out[s] then left[#left+1] = s end end
+  B.songs, stale, B.left = left, true, #B.doubles()
+  return "done"
+end
+local function newCheck()
+  local check = {groups=groups(), songs={}, bars={}, at=0, found=0}
+  local seen = {}
+  for _, group in ipairs(check.groups) do
+    for _, s in ipairs(group) do if not seen[s] then seen[s] = true check.songs[#check.songs+1] = s end end
+  end
+  return check
 end
 
 ---------------------------------------------------------------- genre, type and artist
@@ -461,6 +593,7 @@ end
 -- Starts or goes on with a folder, or with whatever waits. While something runs, the folder comes next.
 function B.start(folder)
   folder = folder and B.queue(folder)
+  if B.job and B.job.check then B.job = nil end           -- an import goes first
   if B.job then return end
   folder = folder or B.waiting()
   if not folder then return end
@@ -482,10 +615,22 @@ function B.retry()
   end
   if #job.files > 0 then B.job = job end
 end
+local checkLater                                          -- the player stopped a comparison. It goes on next time
 local function leave() B.job = nil end
+-- Compares the songs that were not compared yet, if there are any.
+function B.compare()
+  if B.job or checkLater or allCompared then return end
+  for _, i in ipairs(B.unfinished()) do if i.state ~= "away" then return end end   -- it comes after the import
+  local check = newCheck()
+  allCompared = #check.songs == 0
+  if allCompared then return end
+  B.job = newJob()
+  B.job.check, B.job.only = check, true
+end
 function B.pause()
   local job = B.job
   if not job then return end
+  if job.check then checkLater = true end
   if job.root then mark(job.root, "paused", job.at, #job.files) end
   leave()
 end
@@ -587,13 +732,22 @@ function B.work(seconds)
   if not job then return end
   local stop = r.time_precise()+(seconds or 0.03)
   repeat
-    local done = step(job)
+    local done
+    if job.check then
+      local state = compare(job.check)
+      if state == "broken" then job.broken = true end
+      if state == "done" then job.doubles = job.check.found leave() return job end
+    else done = step(job) end
     if job.broken then B.pause() return job end
     if done then
       if job.root then mark(job.root, job.away and "away" or "done", job.at, #job.files) job.away = nil end
       local more = B.waiting()
-      if not more then leave() return job end
-      nextFolder(job, more)
+      if more then nextFolder(job, more)
+      else                                                -- everything is in, so look for copies among the songs
+        job.root, job.now = nil, nil
+        if not checkLater then job.check = newCheck() end
+        if not job.check or #job.check.songs == 0 then leave() return job end
+      end
     end
   until r.time_precise() >= stop
 end

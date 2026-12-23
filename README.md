@@ -11,7 +11,7 @@ There are 29 metal-flavoured levels in C standard (C F Bb Eb G C), in four worko
 | The Observatory | Theory and jazz | Finding notes on the neck, seventh chords, chords of the key, drop 2 shapes, arpeggios. Three more levels are planned |
 
 Every level shows standard notation, tab, the fretboard, chord boxes and a line on why each part is there.
-A band plays along, through Dexed and MT Power Drum Kit or small built-in synths. Current version: 2.11.0.
+A band plays along, through Dexed and MT Power Drum Kit or small built-in synths. Current version: 2.12.0.
 
 A **practice board** keeps what you want to practice, what you are practicing and what is done, for levels and songs alike.
 
@@ -48,6 +48,9 @@ REAPER project is built the first time you open it.
 
 An import can be paused. **Import status** lists what is not finished, to continue with any of them, and the files that did not come
 in, with the reason. A damaged or half-downloaded file never becomes a song. It can be tried again.
+
+After an import, tabs that are nearly the same as another one (nine in ten bars) are taken out of the list. The fuller one stays, and
+so does every song you starred, edited, opened or put on the practice board. **Import status** lists them and can put them back.
 
 The Library is made for thousands of songs. It has a search, a star on every song (those are listed first, under Favorites), and
 buttons that narrow the list by **Genre** and **Type**: song, part of a song, riff, lesson or exercise. Both come from the names of
