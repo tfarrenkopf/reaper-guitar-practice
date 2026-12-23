@@ -56,9 +56,12 @@ PLAYING
 GUITAR PRO SONGS
 - Choose Library > One file, or drop a file on the window. It takes .gp, .gpx,
   .gp5, .gp4 and .gp3.
-- Library > Folder brings in every Guitar Pro file in a folder and the folders
-  in it. Copies come in once, and your own files stay as they are. You can stop
-  and continue. A song from a folder is built the first time you open it.
+- Library > Folder: pick a folder, and every Guitar Pro file in it and in its
+  own folders comes in. Copies come in once, and your files stay as they are.
+  A song from a folder is built the first time you open it.
+- You can pause. Library > Imports shows what is not finished: press Continue on
+  the one you want. It also lists files that did not come in, and why. Try again
+  gives them another go, for example once they are downloaded.
 - To search, start typing in the Library: a song, artist, style, tuning, tempo.
   Click a star to put a song under Favorites, at the top.
 - Name and Description are yours to change. Click one and type. Edit, in the

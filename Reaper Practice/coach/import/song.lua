@@ -33,8 +33,11 @@ end
 L.harmonicAt = harmonicAt
 
 -- Returns the raw score, or nil and a sentence for the player.
+local hole = ("\0"):rep(4096)
 function L.read(data)
   if #data < 40 then return nil, "This file is empty." end
+  -- A download that broke off can have the right size, with nothing but zeros where the rest should be.
+  if not data:sub(-32):find("[^%z]") or data:find(hole, 1, true) then return nil, "Part of this file is missing. It may not be fully downloaded." end
   local ok, raw = pcall(function()
     if data:sub(2, 19) == "FICHIER GUITAR PRO" then return readBinary(data, harmonicAt) end
     local xml = container.gpif(data)

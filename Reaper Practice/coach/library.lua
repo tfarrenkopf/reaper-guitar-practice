@@ -3,8 +3,14 @@
 -- when the song is first opened. The library's own files, all plain text with tabs between the fields:
 --   library.txt            one line per song: folder, favorite, file, print, name, description.
 --                          Changes are added at the end, so the last line for a folder counts.
---   imported files.txt     files that were looked at: path, the song it became, or why it could not be read
---   folders to import.txt  folders still to be gone through, one on each line
+--   imported files.txt     files that were looked at: path, the song it became, a remark. A file that did
+--                          not come in has no song, but the reason. "-" is one the player took off that list.
+--   folders to import.txt  one line per import: folder, state, files done, files found. No state is one that
+--                          runs by itself, "paused" waits for the player, "away" could not be reached.
+-- In the last two the last line for a path counts as well. A line without its end was cut off by a crash.
+--
+-- A song comes in like this, so that a crash at any point leaves no half song: its copy is written as
+-- .part and read back, then it gets its line in library.txt, then the copy gets its real name.
 return function(ROOT, L, tools)
 local r = reaper
 local D = dofile(tools.here.."import"..tools.sep.."describe.lua")(L, tools.plain)
@@ -15,16 +21,25 @@ local byFolder, byPrint, taken = {}, {}, {}
 
 local function contents(path)
   local f = io.open(path, "rb")
-  if not f then return end
-  local data = f:read("a") f:close()
+  if not f then return nil, "The file could not be opened." end
+  local size = f:seek("end")
+  f:seek("set")
+  local data = f:read("a")
+  f:close()
+  if not data or #data ~= size then return nil, "Only a part of the file could be read." end
   return data
 end
 local function add(path, line)
   local f = io.open(path, "ab")
   if not f then return false end
-  f:write(line, "\n")
-  f:close()
-  return true
+  local ok = f:write(line, "\n")
+  return f:close() and ok and true or false
+end
+-- A file's whole lines. A last line that a crash cut off is closed, so that the next one starts fresh.
+local function lines(path)
+  local data = contents(path) or ""
+  if data ~= "" and data:sub(-1) ~= "\n" then add(path, "") end
+  return data:gmatch("([^\r\n]*)\r?\n")
 end
 local function key(s) return tools.plain(s):lower() end
 
@@ -59,7 +74,12 @@ end
 function B.project(folder) return ROOT..sep..folder..sep..folder..".rpp" end
 function B.built(folder) return r.file_exists(B.project(folder)) end
 function B.get(folder) return byFolder[folder] end
-function B.data(song) return song.file and contents(ROOT..sep..song.folder..sep..song.file) end
+function B.data(song)
+  if not song.file then return end
+  local path = ROOT..sep..song.folder..sep..song.file
+  if not r.file_exists(path) then os.rename(path..".part", path) end
+  return contents(path)
+end
 
 local function index(song)
   song.sort = key(song.title)
@@ -73,9 +93,8 @@ local function sorted() table.sort(B.songs, function(a, b)
   if a.sort ~= b.sort then return a.sort < b.sort end return a.folder < b.folder end) end
 
 local function read()
-  local seen, data = {}, contents(CATALOG)
-  if data and data ~= "" and data:sub(-1) ~= "\n" then add(CATALOG, "") end
-  for line in (data or ""):gmatch("[^\n]+") do
+  local seen = {}
+  for line in lines(CATALOG) do
     local folder, fav, file, print, title, about = line:match("^([^\t]+)\t([01])\t([^\t]+)\t(%x*)\t([^\t]+)\t([^\t]*)$")
     if folder then seen[folder] = {folder=folder, favorite=fav == "1", file=file ~= "-" and file or nil, print=print ~= "" and print or nil, title=title, about=about} end
   end
@@ -125,9 +144,15 @@ function B.put(folder, fields)
   return song
 end
 
-function B.freeFolder(base)
+-- A folder with nothing but an unfinished copy is what a crash left behind. It can be used again.
+local function leftover(name)
+  if byFolder[name] or #dirs(ROOT..sep..name) > 0 then return false end
+  for _, f in ipairs(files(ROOT..sep..name)) do if not f:match("%.part$") then return false end end
+  return true
+end
+local function freeFolder(base)
   local name, n = base, 1
-  while taken[name:lower()] do n = n+1 name = base.." ("..n..")" end
+  while taken[name:lower()] and not leftover(name) do n = n+1 name = base.." ("..n..")" end
   return name
 end
 
@@ -156,111 +181,221 @@ function B.search(text)
   return favorites, others
 end
 
--- A copy of a Guitar Pro file in a new folder of its own.
-function B.store(base, data, ending)
-  local folder = B.freeFolder(base)
+-- Adds a song with a copy of its Guitar Pro file, in a new folder of its own. Returns the folder and the file.
+function B.add(base, data, ending, fields)
+  local folder = freeFolder(base)
   r.RecursiveCreateDirectory(ROOT..sep..folder, 0)
   local file = folder.."."..ending
-  local f = io.open(ROOT..sep..folder..sep..file, "wb")
+  local path = ROOT..sep..folder..sep..file
+  local f = io.open(path..".part", "wb")
   if not f then return end
   local ok = f:write(data)
-  ok = f:close() and ok
-  if ok then return folder, file end
+  ok = f:close() and ok and contents(path..".part") == data
+  fields.file = file
+  if not ok or not B.put(folder, fields) then os.remove(path..".part") return end
+  os.rename(path..".part", path)
+  return folder, file
 end
+
+---------------------------------------------------------------- the list of imports
+
+local imports, looked, tried                              -- by path: imports and files. tried: paths in order
+local function readImports()
+  if imports then return end
+  imports, looked, tried = {}, {}, {}
+  for line in lines(QUEUE) do
+    local path, state, at, total = line:match("^([^\t]+)\t?([^\t]*)\t?(%d*)\t?(%d*)$")
+    if path and path:match("%S") then
+      if not imports[path] then imports[#imports+1] = path end
+      imports[path] = {path=path, state=state, at=tonumber(at) or 0, total=tonumber(total) or 0}
+    end
+  end
+  for line in lines(DONE) do
+    local path, folder, why = line:match("^([^\t]+)\t([^\t]*)\t?([^\t]*)$")
+    if path then
+      if not looked[path] then tried[#tried+1] = path end
+      looked[path] = {folder=folder, why=why}
+    end
+  end
+end
+local function mark(path, state, at, total)
+  readImports()
+  if not imports[path] then imports[#imports+1] = path end
+  imports[path] = {path=path, state=state, at=at or 0, total=total or 0}
+  r.RecursiveCreateDirectory(ROOT, 0)
+  return add(QUEUE, table.concat({path, state, at or 0, total or 0}, "\t"))
+end
+local function note(path, folder, why)
+  why = tools.tidy(why)
+  local before = looked[path]
+  if before and before.folder == folder and before.why == why then return true end
+  if not before then tried[#tried+1] = path end
+  looked[path] = {folder=folder, why=why}
+  return add(DONE, path.."\t"..folder.."\t"..why)
+end
+-- The imports that are not finished.
+function B.unfinished()
+  readImports()
+  local out = {}
+  for _, path in ipairs(imports) do if imports[path].state ~= "done" then out[#out+1] = imports[path] end end
+  return out
+end
+function B.waiting()
+  for _, i in ipairs(B.unfinished()) do if i.state == "" then return i.path end end
+end
+-- The files that did not come in, each with the reason.
+function B.problems()
+  readImports()
+  local out = {}
+  for _, path in ipairs(tried) do
+    if looked[path].folder == "" then out[#out+1] = {path=path, name=path:match("[^/\\]+$"), why=looked[path].why} end
+  end
+  return out
+end
+function B.clearProblems() for _, p in ipairs(B.problems()) do note(p.path, "-", p.why) end end
+function B.forget(path) mark(path, "done") end            -- its songs stay
 
 ---------------------------------------------------------------- whole folders
 
 local order = {gp=1, gpx=2, gp5=3, gp4=4, gp3=5, gtp=6}   -- the richest format of a song is read first
-local function queue()
-  local out = {}
-  for line in (contents(QUEUE) or ""):gmatch("[^\r\n]+") do if line:match("%S") then out[#out+1] = line end end
-  return out
-end
-function B.waiting() return queue()[1] end
 
-function B.isFolder(path) return not path:match("%.%w%w%w?%w?$") and (#dirs(path) > 0 or #files(path) > 0) end
+B.dirs, B.files = dirs, files
+function B.isFolder(path) return not B.isScore(path) and (#dirs(path) > 0 or #files(path) > 0) end
 
 function B.queue(folder)
-  folder = folder:gsub("[/\\]+$", "")
-  for _, q in ipairs(queue()) do if q == folder then return end end
-  r.RecursiveCreateDirectory(ROOT, 0)
-  add(QUEUE, folder)
+  local short = folder:gsub("[/\\]+$", "")
+  if short == "" or short:match("^%a:$") then short = short..sep end
+  readImports()
+  if not (B.job and B.job.root == short) then mark(short, "") end
+  return short
 end
 
--- Starts on the waiting folders, after adding one.
-function B.start(folder)
-  if B.job then return end
-  if folder then B.queue(folder) end
-  local todo = queue()
-  if #todo == 0 then return end
+local function newJob()
   B.refresh()
   B.prints()
-  local job = {dirs={}, files={}, at=0, added=0, copies=0, before=0, failed=0, other=0, missing={}, done={}}
-  for i = #todo, 1, -1 do job.dirs[#job.dirs+1] = {path=todo[i], names={}} end
-  for line in (contents(DONE) or ""):gmatch("[^\n]+") do
-    local path, folder = line:match("^([^\t]+)\t([^\t]*)")
-    if path and (folder == "" or byFolder[folder]) then job.done[path] = true end
-  end
-  B.job = job
+  return {dirs={}, files={}, again={}, hollow={}, at=0, added=0, copies=0, before=0, failed=0, other=0, missing={}}
 end
-function B.stop()
+local function nextFolder(job, path)
+  job.root, job.dirs, job.files, job.at, job.again, job.hollow = path, {{path=path, names={}}}, {}, 0, {}, {}
+end
+-- Starts or goes on with a folder, or with whatever waits. While something runs, the folder comes next.
+function B.start(folder)
+  folder = folder and B.queue(folder)
+  if B.job then return end
+  folder = folder or B.waiting()
+  if not folder then return end
+  B.job = newJob()
+  nextFolder(B.job, folder)
+end
+-- Another try for the files that did not come in.
+function B.retry()
+  if B.job then return end
+  local job = newJob()
+  for _, p in ipairs(B.problems()) do
+    local root = ""
+    for _, i in ipairs(imports) do
+      if #i > #root and p.path:sub(1, #i) == i and (i:match("[/\\]$") or p.path:sub(#i+1, #i+1):match("[/\\]")) then root = i end
+    end
+    local names = {}
+    if root ~= "" then for name in p.path:sub(#root+1):gmatch("[^/\\]+") do names[#names+1] = name end names[#names] = nil end
+    job.files[#job.files+1] = {path=p.path, name=p.name, names=names}
+  end
+  if #job.files > 0 then B.job = job end
+end
+local function leave()
   B.job = nil
   sorted()
 end
+function B.pause()
+  local job = B.job
+  if not job then return end
+  if job.root then mark(job.root, "paused", job.at, #job.files) end
+  leave()
+end
 
-local function look(job)                                  -- goes through one folder
-  local dir = table.remove(job.dirs)
+local function look(job, dir)                             -- goes through one folder
   local subs, here = dirs(dir.path), files(dir.path)
-  if #dir.names == 0 and #subs == 0 and #here == 0 then job.missing[#job.missing+1] = dir.path end
+  if #subs == 0 and #here == 0 then
+    if not dir.second then dir.second = true job.hollow[#job.hollow+1] = dir
+    elseif #dir.names == 0 then job.missing[#job.missing+1] = dir.path job.away = true end
+    return
+  end
   table.sort(subs, function(a, b) return a:lower() > b:lower() end)
   for _, name in ipairs(subs) do
     local names = table.move(dir.names, 1, #dir.names, 1, {})
     names[#names+1] = name
-    job.dirs[#job.dirs+1] = {path=dir.path..sep..name, names=names}
+    local path = dir.path..(dir.path:match("[/\\]$") and "" or sep)..name
+    if path:lower() ~= ROOT:lower() then job.dirs[#job.dirs+1] = {path=path, names=names} end
   end
   local found = {}
   for _, name in ipairs(here) do
     if B.isScore(name) then
       local stem, ending = name:lower():match("^(.*)%.(%w+)$")
-      found[#found+1] = {path=dir.path..sep..name, name=name, names=dir.names, stem=stem, order=order[ending]}
+      found[#found+1] = {path=dir.path..(dir.path:match("[/\\]$") and "" or sep)..name, name=name, names=dir.names, stem=stem, order=order[ending]}
     elseif name:lower():match("%.ptb$") then job.other = job.other+1 end
   end
   table.sort(found, function(a, b) if a.stem ~= b.stem then return a.stem < b.stem end return a.order < b.order end)
   table.move(found, 1, #found, #job.files+1, job.files)
 end
 
+local function hasNotes(raw)
+  for _, t in ipairs(raw.tracks) do
+    for _, bar in ipairs(t.bars) do
+      for _, voice in ipairs(bar.voices or {}) do
+        for _, beat in ipairs(voice) do if #beat.notes > 0 then return true end end
+      end
+    end
+  end
+end
+
 local function bring(job, f)                              -- brings in one file
   job.now = f.name
-  if job.done[f.path] then job.before = job.before+1 return end
-  local function finish(folder, why) add(DONE, f.path.."\t"..folder.."\t"..tools.tidy(why)) end
-  local data = contents(f.path)
-  if not data then job.failed = job.failed+1 return end   -- offline, say. It gets another try next time.
-  local raw, err = L.read(data)
-  local ok, print, song = pcall(function()
+  local seen = looked[f.path]
+  if seen and byFolder[seen.folder] then job.before = job.before+1 return end
+  local data, why = contents(f.path)
+  local ok, print, title, about, artist = pcall(function()
+    if not data then error(why, 0) end
+    local raw, err = L.read(data)
     if not raw then error(err, 0) end
-    return D.print(raw), L.build(raw, {shift=0})
+    if not hasNotes(raw) then error("There are no notes in this file.", 0) end
+    return D.print(raw), D.describe(f.names, f.name, raw, L.build(raw, {shift=0}))
   end)
   if not ok then
-    job.failed = job.failed+1
-    finish("", tostring(print))
+    if not f.second then                                  -- another try at the end. It may still be downloading.
+      f.second = true
+      job.again[#job.again+1] = f
+    else
+      job.failed = job.failed+1
+      if not note(f.path, "", tostring(print)) then job.broken = true end
+    end
     return
   end
   local _, twin = next(B.same(print))
-  local title, about, artist = D.describe(f.names, f.name, raw, song)
   title, about = tools.tidy(title), tools.tidy(about)
   if twin then
     job.copies = job.copies+1
     if twin.about == "" then B.put(twin.folder, {about=about}) end
-    finish(twin.folder, "a copy")
+    if not note(f.path, twin.folder, "a copy") then job.broken = true end
     return
   end
-  local folder, file = B.store(tools.folderName(title..(artist and " - "..artist or "")), data, f.name:match("([^%.]+)$"):lower())
-  if not folder or not B.put(folder, {file=file, print=print, title=title, about=about}) then
-    job.broken = true
-    return
-  end
+  local folder = B.add(tools.folderName(title..(artist and " - "..artist or "")), data, f.name:match("([^%.]+)$"):lower(),
+    {print=print, title=title, about=about})
+  if not folder then job.broken = true return end
   job.added = job.added+1
-  finish(folder, "")
+  if not note(f.path, folder, "") then job.broken = true end
+end
+
+-- Looks for files and brings them in by turns, so that songs come in from the start.
+local function step(job)
+  if #job.dirs > 0 and (job.looks or job.at >= #job.files) then
+    job.looks = false
+    look(job, table.remove(job.dirs))
+  elseif job.at < #job.files then
+    job.at, job.looks = job.at+1, true
+    bring(job, job.files[job.at])
+  elseif #job.hollow > 0 then look(job, table.remove(job.hollow))
+  elseif #job.again > 0 then bring(job, table.remove(job.again, 1))
+  else return true end
 end
 
 -- Works for a moment. Runs on every frame. Returns the finished or broken job.
@@ -269,15 +404,13 @@ function B.work()
   if not job then return end
   local stop = r.time_precise()+0.03
   repeat
-    if #job.dirs > 0 then look(job)
-    elseif job.at < #job.files then
-      job.at = job.at+1
-      bring(job, job.files[job.at])
-      if job.broken then B.stop() return job end
-    else
-      B.stop()
-      if #job.missing == 0 then os.remove(QUEUE) end
-      return job
+    local done = step(job)
+    if job.broken then B.pause() return job end
+    if done then
+      if job.root then mark(job.root, job.away and "away" or "done", job.at, #job.files) job.away = nil end
+      local more = B.waiting()
+      if not more then leave() return job end
+      nextFolder(job, more)
     end
   until r.time_precise() >= stop
 end

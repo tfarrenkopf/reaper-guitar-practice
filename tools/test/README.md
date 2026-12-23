@@ -12,7 +12,8 @@ From the top of the repo, run `tools/test/run.sh "Reaper Practice" COMMAND`. For
 | `tabview` | `check_tabview.lua` | Opens each level's guide in the bundled Guitar Tab View. Look for `fallbacks 0`. |
 | `shots` | `shots.lua`, `render.py` | Saves pictures of the screens as PNG files. |
 | `switch` | `run_switch.lua` | Builds every level without the plugins, then reopens it with them: tracks move over once, and other effects, recordings and unsaved work are left alone. |
-| `library FOLDER` | `run_library.lua`, `render.py` | Imports a whole folder of Guitar Pro files, stops and continues, imports it again, picks a favorite, searches, and opens a song. Ends with `ALL OK` and the number of songs. |
+| `library FOLDER` | `run_library.lua`, `render.py` | Picks and imports a whole folder of Guitar Pro files, pauses and continues, imports it again, tries broken files, picks a favorite, searches, and opens a song. Ends with `ALL OK` and the number of songs. |
+| `crash FOLDER` | `run_crash.lua` | Imports a small folder again and again, with a crash at every write, and checks the library after each restart. |
 | `songs FILE...` | `run_songs.lua`, `render.py` | Imports each Guitar Pro file, builds it, plays it, and saves pictures of the import and practice screens. It also types a name and description and switches between the built-in sounds and the plugins. Ends with `ALL OK` and the number of songs. |
 | `zip` | `run.sh` | Writes `Reaper Practice.zip` to the current folder. |
 

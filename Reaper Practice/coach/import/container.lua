@@ -125,6 +125,20 @@ function C.inflate(data)
   return out.text()
 end
 
+local crcs = {}
+for i = 0, 255 do
+  local c = i
+  for _ = 1, 8 do c = c&1 == 1 and 0xEDB88320~c>>1 or c>>1 end
+  crcs[i] = c
+end
+local function crc(s)
+  local c = 0xFFFFFFFF
+  for i = 1, #s, 4096 do
+    for _, b in ipairs({byte(s, i, i+4095)}) do c = crcs[(c~b)&255]~c>>8 end
+  end
+  return c~0xFFFFFFFF
+end
+
 local function unzip(data, wanted)
   local tail = math.max(1, #data-65600)
   local at
@@ -147,8 +161,10 @@ local function unzip(data, wanted)
     if name:lower():gsub("\\", "/"):match(wanted) then
       local n, e = unpack("<I2I2", data, start+26)
       local body = data:sub(start+30+n+e, start+29+n+e+packed)
-      if method == 0 then return body elseif method == 8 then return C.inflate(body) end
-      error("a kind of zip this can't open")
+      if method ~= 0 and method ~= 8 then error("a kind of zip this can't open") end
+      if method == 8 then body = C.inflate(body) end
+      if crc(body) ~= unpack("<I4", data, p+16) then error("damaged data") end
+      return body
     end
     p = p+46+nameLen+extra+comment
   end
@@ -187,10 +203,12 @@ local function unpackBCFZ(data)
       end
     end
   end
+  if out.size() < want-8 then error("the file ends too early") end   -- some files count a byte or two more
   return out.text()
 end
 
--- The unpacked container is a small disk with sectors of 4096 bytes. Entries of kind 2 are files.
+-- The unpacked container is a small disk with sectors of 4096 bytes. Sectors of kind 2 are files:
+-- name, size and a list of the sectors with the data. A long list goes on in a sector of kind 3.
 local function fromBCFS(disk, wanted)
   local SECTOR = 4096
   local base = 5                                          -- offsets count from after the "BCFS"
@@ -201,14 +219,23 @@ local function fromBCFS(disk, wanted)
       local name = disk:sub(p+4, p+130):match("^[^%z]*")
       if name:lower():match(wanted) then
         local size = unpack("<I4", disk, p+140)
-        local parts, i = {}, 0
-        while p+151+4*i <= #disk do
-          local s = unpack("<I4", disk, p+148+4*i)
-          if s == 0 then break end
-          parts[#parts+1] = disk:sub(base+s*SECTOR, base+s*SECTOR+SECTOR-1)
-          i = i+1
+        local parts, more, seen = {}, unpack("<I4", disk, p+144), {}
+        local at, stop = p+148, p+SECTOR
+        while at+3 <= #disk do
+          local s = at < stop and unpack("<I4", disk, at) or 0
+          if s > 0 then
+            parts[#parts+1] = disk:sub(base+s*SECTOR, base+s*SECTOR+SECTOR-1)
+            at = at+4
+          else
+            if more == 0 or seen[more] or base+more*SECTOR+7 > #disk then break end
+            seen[more] = true
+            at, stop = base+more*SECTOR+8, base+(more+1)*SECTOR
+            more = unpack("<I4", disk, at-4)
+          end
         end
-        return concat(parts):sub(1, size)
+        local whole = concat(parts)
+        if #whole < size then error("the file ends too early") end
+        return whole:sub(1, size)
       end
     end
   end

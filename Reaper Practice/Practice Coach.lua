@@ -1,11 +1,11 @@
 -- @description Practice Coach
--- @version 2.4.0
+-- @version 2.5.0
 -- @about
 --   Play-along guitar workouts in C standard, as a game in one window. Builds a
 --   REAPER project for each level, then shows the music, the neck and the reason
 --   for each part. It also imports Guitar Pro songs.
 local r = reaper
-local VERSION = "2.4.0"
+local VERSION = "2.5.0"
 local TITLE = "Practice Coach"
 local EXT = "PracticeCoach"
 local here = debug.getinfo(1, "S").source:match("^@(.*[/\\])") or ""

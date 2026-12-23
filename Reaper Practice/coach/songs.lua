@@ -276,14 +276,9 @@ end
 
 ---------------------------------------------------------------- whole folders
 
-local function bringFolder(folder)
-  if folder and not B.isFolder(folder) then E.say("There is no such folder, or it is empty.") return end
-  B.start(folder)
-end
 -- Files and folders dropped on the window.
 function U.drop(paths)
   if #paths == 1 and not B.isFolder(paths[1]) then U.offer(paths[1]) return end
-  if B.job then E.say("Wait for the import to finish, or stop it.") return end
   for _, path in ipairs(paths) do
     if not B.isFolder(path) then E.say("Drop one file, or a folder of files.") return end
   end
@@ -291,17 +286,6 @@ function U.drop(paths)
   U.enterList()
   for _, path in ipairs(paths) do B.queue(path) end
   B.start()
-end
-local function chooseFolder()
-  local ok, path
-  if r.APIExists("JS_Dialog_BrowseForFolder") then
-    ok, path = r.JS_Dialog_BrowseForFolder("Import every Guitar Pro file in a folder", "")
-    ok = ok == 1
-  else
-    ok, path = r.GetUserInputs("Import a folder of Guitar Pro files", 1, "Folder:,extrawidth=320,separator=\n", "")
-    path = ok and path:gsub('^%s*"?', ""):gsub('"?%s*$', "")
-  end
-  if ok and path ~= "" then bringFolder(path) end
 end
 -- Runs on every frame. Importing a folder waits while something plays.
 function U.work()
@@ -312,9 +296,9 @@ function U.work()
   local function n(count, one, many) return count == 1 and "1 "..one or count.." "..many end
   local text = n(done.added, "song is", "songs are").." new in the library."
   if done.copies > 0 then text = text.." "..n(done.copies, "file was a copy", "files were copies").." of a song already here." end
-  if done.failed > 0 then text = text.." "..n(done.failed, "file", "files").." could not be read." end
+  if done.failed > 0 then text = text.." "..n(done.failed, "file", "files").." did not come in. Imports has the reasons." end
   if done.other > 0 then text = text.." "..n(done.other, "Power Tab file was", "Power Tab files were").." left out." end
-  if #done.missing > 0 then text = "This folder can't be reached: "..plain(done.missing[1]) end
+  if #done.missing > 0 then text = text.." This folder is empty or can't be reached: "..plain(done.missing[1]) end
   if done.broken then text = "Could not write to "..plain(ROOT)..". The import stopped." end
   U.report = text
 end
@@ -360,7 +344,7 @@ local function build()
   local file = name and B.get(name).file
   if not name then
     local base = folderName(info.title..((p.song.artist or "") ~= "" and " - "..p.song.artist or ""))..(stays and original or "")
-    name, file = B.store(base, p.data, p.file:match("([^%.]+)$"):lower())
+    name, file = B.add(base, p.data, p.file:match("([^%.]+)$"):lower(), {print=p.print, title=info.title, about=info.about})
     if not name then E.say("Could not write to "..plain(ROOT)) return end
   end
   local dir = ROOT..sep..name
@@ -681,6 +665,152 @@ local function find()
   listPage = same
 end
 local function turn(by) listPage = listPage+by end
+-- The page buttons under a list, and the mouse wheel. Returns the page to show.
+local function pager(count, rows, at, go)
+  local pages = max(1, math.ceil(count/rows))
+  local wheel = gfx.mouse_wheel or 0
+  if wheel ~= 0 then at = at+(wheel < 0 and 1 or -1) gfx.mouse_wheel = 0 end
+  at = max(1, min(pages, at))
+  if pages > 1 then
+    local by = K.h-36
+    K.text("Page "..at.." of "..pages, K.w/2, by+5, "quiet", nil, "center")
+    K.button("<<", K.w/2-104, by, function() go(-10) end, {id="back10", off=at == 1})
+    K.button("<", K.w/2-74, by, function() go(-1) end, {id="earlier", off=at == 1})
+    K.button(">", K.w/2+54, by, function() go(1) end, {id="later", off=at == pages})
+    K.button(">>", K.w/2+78, by, function() go(10) end, {id="on10", off=at == pages})
+  end
+  return at
+end
+
+-- The screen that picks a folder to import. It walks through the folders of the computer.
+local browse = {page=1}
+local function parent(path)                               -- "" is the list of drives
+  if path == "/" or path == "" then return end
+  if path:match("^%a:[/\\]?$") then return "" end
+  local up = path:gsub("[/\\]+$", ""):match("^(.*)[/\\]") or ""
+  if up:match("^%a:$") then return up..sep end
+  if up:match("^[/\\]*[^/\\]*$") and path:match("^\\\\") then return "" end
+  return up == "" and sep or up
+end
+local function goTo(path)
+  local dirs, scores = {}, 0
+  if path == "" then
+    for c in ("CDEFGHIJKLMNOPQRSTUVWXYZ"):gmatch(".") do
+      if r.EnumerateSubdirectories(c..":"..sep, 0) or r.EnumerateFiles(c..":"..sep, 0) then dirs[#dirs+1] = c..":"..sep end
+    end
+  else
+    dirs = B.dirs(path)
+    for _, f in ipairs(B.files(path)) do if B.isScore(f) then scores = scores+1 end end
+    table.sort(dirs, function(a, b) return a:lower() < b:lower() end)
+  end
+  browse = {path=path, dirs=dirs, scores=scores, page=1}
+  K.focus = nil
+end
+local function chooseFolder()
+  local last = r.GetExtState(EXT, "folder")
+  if last == "" or not B.isFolder(last) then last = os.getenv("USERPROFILE") or os.getenv("HOME") or "" end
+  goTo(last)
+  ui.screen = "folders"
+end
+local function importFolder(path)
+  save("folder", parent(path) or path)
+  local busy = B.job
+  U.report = nil
+  B.start(path)
+  U.enterList()
+  if busy then E.say("This folder comes next.") end
+end
+local function folders()
+  if not browse.path then chooseFolder() end
+  K.scene(0, 0, 0, K.w, K.h, 360, 0.55)
+  K.button("< Back", 10, 10, U.enterList, {id="back"})
+  K.text("PICK A FOLDER", K.w/2, 16, "gold", "big", "center")
+  local pw = min(720, K.w-20)
+  local x, y = floor((K.w-pw)/2), 40
+  K.panel(x, y, pw, 58, "gold")
+  local here = browse.path
+  K.text(fitText(here == "" and "This computer" or here, pw-226), x+16, y+12, "gold")
+  local text = #browse.dirs == 1 and "1 folder" or #browse.dirs.." folders"
+  if browse.scores > 0 then text = text..", "..(browse.scores == 1 and "1 Guitar Pro file" or browse.scores.." Guitar Pro files").." right here" end
+  K.text(here == "" and "Pick a drive" or fitText(text..". Its folders are searched too.", pw-226), x+16, y+32, "bone")
+  local up = parent(here)
+  K.button("Up", x+pw-206, y+16, function() goTo(up) end, {w=50, h=26, id="up", off=not up})
+  K.button("Import this folder", x+pw-152, y+16, function() importFolder(here) end, {w=138, h=26, on=here ~= "", off=here == "", color="gold", id="importfolder"})
+  y = y+66
+  K.panel(x, y, pw, K.h-y-10, "gold")
+  local rows = max(1, (K.h-y-44)//25)
+  browse.page = pager(#browse.dirs, rows, browse.page, function(by) browse.page = browse.page+by end)
+  if #browse.dirs == 0 then K.text("No folders in here.", K.w/2, y+40, "quiet", nil, "center") end
+  for i = 1, rows do
+    local name = browse.dirs[(browse.page-1)*rows+i]
+    if name then
+      local ry = y+8+(i-1)*25
+      local path = here == "" and name or here..(here:match("[/\\]$") and "" or sep)..name
+      local w = here == "" and pw-24 or pw-88
+      K.button("", x+12, ry, function() goTo(path) end, {w=w, h=21, id="folder"..i})
+      K.text(fitText(name, w-16), x+20, ry+6, "bone")
+      if here ~= "" then K.button("Import", x+w+16, ry, function() importFolder(path) end, {w=58, h=21, id="take"..i}) end
+    end
+  end
+  if not K.focus then K.focus = #browse.dirs > 0 and "folder1" or "up" end
+end
+
+-- The screen with the imports that are not finished, and the files that did not come in.
+local importsPage = 1
+local listed                                              -- what it shows. Emptied when something changes.
+local function openImports()
+  importsPage, listed = 1, nil
+  ui.screen, K.focus = "imports", nil
+end
+local function importList()
+  K.scene(0, 0, 0, K.w, K.h, 360, 0.55)
+  K.button("< Back", 10, 10, U.enterList, {id="back"})
+  K.text("IMPORTS", K.w/2, 16, "gold", "big", "center")
+  local pw = min(720, K.w-20)
+  local x, y = floor((K.w-pw)/2), 40
+  K.panel(x, y, pw, K.h-y-10, "gold")
+  local job = B.job
+  if not listed or listed.job ~= job then
+    listed = {job=job}
+    local open, bad = B.unfinished(), B.problems()
+    if #open > 0 then listed[1] = {heading="NOT FINISHED"} table.move(open, 1, #open, 2, listed) end
+    if #bad > 0 then
+      listed[#listed+1] = {heading="FILES THAT DID NOT COME IN", count=#bad}
+      table.move(bad, 1, #bad, #listed+1, listed)
+    end
+  end
+  if #listed == 0 then K.text("Every import is finished, and every file came in.", K.w/2, y+40, "quiet", nil, "center") end
+  local rows = max(1, (K.h-y-44)//25)
+  importsPage = pager(#listed, rows, importsPage, function(by) importsPage = importsPage+by end)
+  for i = 1, rows do
+    local n = (importsPage-1)*rows+i
+    local item = listed[n]
+    local ry = y+8+(i-1)*25
+    if item and item.heading then
+      K.text(item.heading..(item.count and "  "..item.count or ""), x+14, ry+7, "gold")
+      if item.count then
+        K.button("Try again", x+pw-146, ry, function() U.report = nil B.retry() end, {w=74, h=21, id="again", off=job ~= nil})
+        K.button("Clear", x+pw-68, ry, function() B.clearProblems() listed = nil end, {w=56, h=21, id="clearlist", off=job ~= nil})
+      end
+    elseif item and item.why then
+      local tw = K.text(fitText(item.name, floor(pw*0.45)), x+14, ry+6, "bone")
+      K.text(fitText(item.why, pw-tw-42), x+28+tw, ry+6, "quiet")
+    elseif item then
+      local now = job and job.root == item.path
+      local state = now and "importing now" or item.state == "" and "comes next" or item.state == "away" and "empty or can't be reached"
+        or item.at > 0 and "paused, "..item.at..(item.at == 1 and " file done" or " files done") or "paused"
+      local sw = K.measure(state)
+      K.text(fitText(item.path, pw-sw-190), x+14, ry+6, "bone")
+      K.text(state, x+pw-160-sw, ry+6, now and "gold" or "quiet")
+      if now then K.button("Pause", x+pw-150, ry, function() B.pause() listed = nil end, {w=76, h=21, id="pause"})
+      else
+        K.button("Continue", x+pw-150, ry, function() U.report = nil B.start(item.path) listed = nil end, {w=76, h=21, on=true, color="gold", id="continue"..n, off=job and item.state == ""})
+        K.button("Remove", x+pw-70, ry, function() B.forget(item.path) listed = nil end, {w=58, h=21, id="remove"..n})
+      end
+    end
+  end
+  if not K.focus then K.focus = "back" end
+end
 
 local function songs()
   K.scene(0, 0, 0, K.w, K.h, 360, 0.55)
@@ -692,23 +822,24 @@ local function songs()
   local job = B.job
   if job then
     local total = #job.files
-    if #job.dirs > 0 then K.text("Looking for Guitar Pro files: "..total.." so far", x+16, y+12, "gold")
-    else K.text(fmt("Importing file %d of %d. New songs: %d", job.at, total, job.added), x+16, y+12, "gold") end
-    K.text(fitText(E.playing() and "It goes on when you stop playing." or job.now or "", pw-130), x+16, y+28, "bone")
-    K.meter(x+16, y+43, pw-130, 6, total > 0 and #job.dirs == 0 and job.at/total or 0, K.rgb.gold)
-    K.button("Stop", x+pw-96, y+16, function() B.stop() found = nil end, {w=82, h=26, id="stop"})
+    K.text(fmt(#job.dirs > 0 and "File %d of %d so far, still looking. New songs: %d" or "File %d of %d. New songs: %d", job.at, total, job.added), x+16, y+12, "gold")
+    K.text(fitText(E.playing() and "It goes on when you stop playing." or job.now or "Looking for Guitar Pro files", pw-220), x+16, y+28, "bone")
+    K.meter(x+16, y+43, pw-220, 6, total > 0 and #job.dirs == 0 and job.at/total or 0, K.rgb.gold)
+    K.button("Imports", x+pw-182, y+16, openImports, {w=82, h=26, id="imports"})
+    K.button("Pause", x+pw-96, y+16, function() B.pause() found = nil end, {w=82, h=26, id="pause"})
   elseif U.report then
     K.wrap(U.report, x+16, y+12, pw-130, "bone", 3)
     K.button("OK", x+pw-96, y+16, function() U.report = nil end, {w=82, h=26, on=true, color="gold", id="ok"})
-  elseif B.waiting() then
-    K.text("An import is not finished", x+16, y+12, "gold")
-    K.text(fitText(B.waiting(), pw-130), x+16, y+32, "bone")
-    K.button("Continue", x+pw-96, y+16, function() B.start() end, {w=82, h=26, on=true, color="gold", id="continue"})
   else
+    local open = #B.unfinished()
+    local more = open > 0 or #B.problems() > 0
     K.text("Import Guitar Pro songs", x+16, y+12, "gold")
-    K.wrap("One file, or a whole folder. You can also drop them here.", x+16, y+28, pw-230, "bone", 2)
-    local bx = K.button("One file", x+pw-196, y+16, choose, {w=82, h=26, on=true, color="gold", id="import"})
-    K.button("Folder", bx+4, y+16, chooseFolder, {w=82, h=26, id="folder"})
+    K.wrap(open == 1 and "1 import is not finished. It waits under Imports." or open > 1 and open.." imports are not finished. They wait under Imports."
+      or "One file, or a whole folder. You can also drop them here.", x+16, y+28, pw-(more and 316 or 230), "bone", 2)
+    local bx = x+pw-(more and 282 or 196)
+    bx = K.button("One file", bx, y+16, choose, {w=82, h=26, on=true, color="gold", id="import"})
+    bx = K.button("Folder", bx, y+16, chooseFolder, {w=82, h=26, id="folder"})
+    if more then K.button("Imports", bx, y+16, openImports, {w=82, h=26, id="imports"}) end
   end
   y = y+66
   if job and found and job.added >= (found.added or 0)+50 then found = nil end
@@ -719,11 +850,8 @@ local function songs()
   if clear > 0 then K.button("Clear", x+pw-50, y, function() search.text, typing = "", nil end, {w=50, id="clear"}) end
   y = y+26
   local rows = max(1, (K.h-y-44)//25)
-  local pages = max(1, math.ceil(#found/rows))
-  local wheel = gfx.mouse_wheel or 0
-  if wheel ~= 0 then turn(wheel < 0 and 1 or -1) gfx.mouse_wheel = 0 end
-  listPage = max(1, min(pages, listPage))
   K.panel(x, y, pw, K.h-y-10, "gold")
+  listPage = pager(#found, rows, listPage, turn)
   if #found == 0 then
     K.text(job and "New songs show here as they come in." or search.text ~= "" and "Nothing in the library has these words."
       or "No songs yet. Each one you import stays in this library.", K.w/2, y+40, "quiet", nil, "center")
@@ -749,14 +877,6 @@ local function songs()
       if item.about ~= "" then K.text(fitText(item.about, w-tw-32), x+62+tw, ry+6, "quiet") end
       K.button("Edit", x+w+44, ry, function() editInfo(item.folder, item, "songs") end, {w=46, h=21, id="edit"..shown})
     end
-  end
-  if pages > 1 then
-    local by = K.h-36
-    K.text("Page "..listPage.." of "..pages, K.w/2, by+5, "quiet", nil, "center")
-    K.button("<<", K.w/2-104, by, function() turn(-10) end, {id="back10", off=listPage == 1})
-    K.button("<", K.w/2-74, by, function() turn(-1) end, {id="earlier", off=listPage == 1})
-    K.button(">", K.w/2+54, by, function() turn(1) end, {id="later", off=listPage == pages})
-    K.button(">>", K.w/2+78, by, function() turn(10) end, {id="on10", off=listPage == pages})
   end
   if not K.focus then K.focus = shown > 0 and "song1" or "import" end
   clickedAway()
@@ -993,7 +1113,8 @@ local function stage()
 end
 
 function U.draw(screen)
-  if screen == "songs" then songs() elseif screen == "import" then import() elseif screen == "songinfo" then songInfo() else stage() end
+  if screen == "songs" then songs() elseif screen == "import" then import() elseif screen == "songinfo" then songInfo()
+  elseif screen == "folders" then folders() elseif screen == "imports" then importList() else stage() end
 end
 
 function U.enter()

@@ -10,7 +10,7 @@ There are 24 metal-flavoured levels in C standard (C F Bb Eb G C), in three work
 | The Storm Spire | Lead | C minor pentatonic, blues, natural minor and Phrygian, bends and phrasing |
 
 Every level shows standard notation, tab, the fretboard, chord boxes and a line on why each part is there.
-A band plays along, through Dexed and MT Power Drum Kit or small built-in synths. Current version: 2.4.0.
+A band plays along, through Dexed and MT Power Drum Kit or small built-in synths. Current version: 2.5.0.
 
 It also imports your own **Guitar Pro songs** (`.gp`, `.gpx`, `.gp5`, `.gp4`, `.gp3`). Each one becomes a REAPER project with a
 named track for every instrument, and opens in the same window with its sheet music, tab and fretboard.
@@ -35,10 +35,13 @@ you can change, and lists its tracks with their instruments,
 MIDI channels and tunings. Pick the one you want to practice, choose between your C standard tuning and the original pitch,
 and press **Build it**. The song and a copy of the file are kept in `Reaper Practice/Projects/Songs/`.
 
-**Library > Folder**, or dropping a folder on the window, brings in every Guitar Pro file in it and its subfolders. The originals
+**Library > Folder** lets you pick any folder on the computer. It, or dropping a folder on the window, brings in every Guitar Pro file in it and its subfolders. The originals
 stay as they are. Copies of the same music come in once, also when they are saved in another format. Each song gets a name and
 a description from its folders and its music: artist, album, style, tempo, length, tuning, instruments and techniques. Its
-REAPER project is built the first time you open it. An import can be stopped and continued.
+REAPER project is built the first time you open it.
+
+An import can be paused. **Imports** lists what is not finished, to continue with any of them, and the files that did not come
+in, with the reason. A damaged or half-downloaded file never becomes a song. It can be tried again.
 
 The Library has a search and a star on every song. Songs with a star are listed first, under Favorites.
 

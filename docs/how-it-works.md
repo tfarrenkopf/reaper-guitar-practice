@@ -127,9 +127,13 @@ REAPER may have the project open.
 
 Importing a folder works in small steps from the frame loop (`B.work` in `library.lua`) and waits while something plays.
 
-- `folders to import.txt` holds the folders that are not finished. The Library goes on with them the first time it is opened.
+- `folders to import.txt` has a line for each import with its state. One without a state goes on by itself the first time the
+  Library is opened, so an import survives closing the window or a crash. A paused one waits for the player, under Imports.
 - `imported files.txt` holds every file that was looked at, so the same folder can be imported again for what is new. A file that
-  couldn't be read has the reason in the last field. Delete its line to try it again.
+  didn't come in has the reason in the last field, and gets another try with every import of its folder.
+- Files are looked for and brought in by turns. A file that fails is tried once more at the end of the import.
+- Nothing half goes in. The size of what was read has to match. `L.read` refuses files that were cut off, have a long run of
+  zeros, or fail their checksum. The copy is written as `.part`, read back, listed in `library.txt`, and only then gets its real name.
 - `D.print` in `describe.lua` makes a number from tunings, frets and note values. Files with the same number are the same music.
 - A song from a folder has only its Guitar Pro file. It has a project once it went through the import screen, on first opening.
 
