@@ -23,6 +23,16 @@ THE GAME
   V neck, C played it clean, Esc back. Arrows and Enter work on every button.
 - Neck: On shows the fretboard and chord boxes. Off gives the music more room.
 
+PRACTICE BOARD
+- Practice board on the title screen has three columns: Want to practice, Practicing
+  and Done. Levels and imported songs can go on it.
+- To add one, press Board: on the map, in the Song library, or next to an open level or
+  song. The button is lit when it is on your board.
+- Drag a card to another column, or up and down. Move does the same without dragging,
+  and takes a card off. Click a card to open its level or song.
+- Only you move cards. It changes no stars, XP or songs. The board is kept in
+  Projects/practice board.txt.
+
 READING THE MUSIC
 - Lines of two bars. A line you have already played turns over to show what
   comes next.
