@@ -135,5 +135,8 @@ REAPER, and can save pictures of the screens.
 Neither one is REAPER, so look at the change there too. Close and reopen Practice Coach to load new code.
 
 What has been seen in real REAPER so far: the title, the Foundry map, Rhythm 5 with playback, and parts of Rhythm 8 and
-Lead 2, 4, 7 and 8. Dyads 2 to 8, the results screen, trophies and options have not. **Nothing about imported songs has**: that part was checked
-with 190 Guitar Pro files in a stand-in for REAPER, and its notes were compared with another Guitar Pro reader.
+Lead 2, 4, 7 and 8. Dyads 2 to 8, the results screen and trophies have not. Imported songs were
+tried with one song (Guitar Pro 6, one clean guitar, 11 bars): the file dialog, import, build, tracks, regions, tempo map, playback,
+section loop, speed-up, Stage and Sheet view and the Songs list work. Not seen there: a song with drums, bass or several parts,
+dropping a file, original pitch, recording over a song, and opening a song that isn't already in a project tab. The rest was checked
+only in the stand-in: 190 Guitar Pro files. Nobody has judged the song sounds by ear.

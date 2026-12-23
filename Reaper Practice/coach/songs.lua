@@ -193,6 +193,7 @@ local function build()
   local ran, whole = xpcall(P.build, debug.traceback, proj, p.song)
   r.PreventUIRefresh(-1)
   r.TrackList_AdjustWindows(false)
+  r.Main_OnCommand(40295, 0)                              -- View: Zoom out project, so the whole song shows
   r.UpdateArrange()
   if not ran then
     r.ShowConsoleMsg("Practice Coach could not build the song:\n"..tostring(whole).."\n")
