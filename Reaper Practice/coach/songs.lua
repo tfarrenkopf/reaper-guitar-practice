@@ -61,6 +61,99 @@ local function contents(path)
   return data
 end
 
+---------------------------------------------------------------- a song's name and description
+
+-- They are kept in a small text file in the song's folder. The folder itself keeps the name
+-- it got on import, because REAPER may have the project open.
+local INFO = "name and description.txt"
+local function tidy(s)                                    -- one line of valid text
+  if not utf8.len(s) then s = s:gsub("[\128-\255]", function(c) return utf8.char(c:byte()) end) end
+  return (s:gsub("[%c%s]+", " "):gsub("^ ", ""):gsub(" $", ""))
+end
+local function readInfo(folder)
+  local text = contents(ROOT..sep..folder..sep..INFO)
+  if not text then return {title=folder, about=""} end
+  local title, about = text:match("^Name: ([^\r\n]*)"), text:match("\nDescription: ([^\r\n]*)")
+  return {title=title and title ~= "" and title or folder, about=about or "", saved=true}
+end
+local function writeInfo(folder, info)
+  local f = io.open(ROOT..sep..folder..sep..INFO, "wb")
+  if not f then E.say("Could not write to the song's folder.") return false end
+  f:write("Name: ", info.title, "\nDescription: ", info.about, "\n")
+  f:close()
+  return true
+end
+local function tellProject(proj, info)                    -- REAPER's own title and notes
+  r.GetSetProjectInfo_String(proj, "PROJECT_TITLE", info.title, true)
+  r.GetSetProjectNotes(proj, true, info.about)
+end
+
+-- Text fields. typing is the one with the caret: {info, key, at}, at counts letters before the caret.
+local typing
+local function startTyping(info, key) typing = {info=info, key=key, at=utf8.len(info[key])} end
+local function field(label, info, key, x, y, w, hint)
+  K.text(label, x, y+5, "gold")
+  local bx = x+86
+  local bw = w-86
+  local id = "field_"..key
+  local mine = typing and typing.info == info and typing.key == key
+  local over = K.area(id, bx, y, bw, 19, function() startTyping(info, key) end)
+  K.rect(bx, y, bw, 19, mine and {230,170,70} or over and {120,120,160} or {74,74,100})
+  K.rect(bx+1, y+1, bw-2, 17, {8,8,16})
+  local text, caret = info[key], nil
+  if mine then
+    local cut = utf8.offset(text, typing.at+1)
+    local before, after = plain(text:sub(1, cut-1)), plain(text:sub(cut))
+    while K.measure(before) > bw-14 do before = before:sub(2) end
+    while K.measure(before..after) > bw-10 do after = after:sub(1, -2) end
+    caret, text = K.measure(before), before..after
+  else text = fitText(text, bw-12) end
+  if text == "" and not mine then K.text(hint, bx+6, y+5, "dim") else K.text(text, bx+6, y+5, "bone") end
+  if mine and floor(K.t*2)%2 == 0 then K.rect(bx+6+caret, y+3, 1, 13, "gold") end
+end
+local function clickedAway()                              -- a click anywhere else ends the typing
+  if typing and gfx.mouse_cap&1 ~= 0 then
+    local b = K.at(K.mx, K.my)
+    if not (b and b.id:match("^field_")) then typing = nil end
+  end
+end
+local ENDS = {[8]="back", [9]="next", [13]="done", [27]="done", [22]="paste", [6579564]="delete",
+  [1818584692]="left", [1919379572]="right", [1752132965]="home", [6647396]="end", [30064]="up", [1685026670]="down"}
+-- Takes a key when a text field has the caret. letter is REAPER's Unicode code for it, if it gives one.
+function U.type(ch, letter)
+  if not typing or ui.screen ~= "import" and ui.screen ~= "songinfo" then typing = nil return false end
+  local info, key, at = typing.info, typing.key, typing.at
+  local text = info[key]
+  local n = utf8.len(text)
+  local function put(add)
+    local cut = utf8.offset(text, at+1)
+    info[key] = text:sub(1, cut-1)..add..text:sub(cut)
+    typing.at = at+utf8.len(add)
+  end
+  local function drop(from)                               -- the letter after this many
+    local a, b = utf8.offset(text, from+1), utf8.offset(text, from+2)
+    info[key] = text:sub(1, a-1)..text:sub(b)
+    typing.at = from
+  end
+  local act = ENDS[ch]
+  if act == "back" then if at > 0 then drop(at-1) end
+  elseif act == "delete" then if at < n then drop(at) end
+  elseif act == "left" then typing.at = max(0, at-1)
+  elseif act == "right" then typing.at = min(n, at+1)
+  elseif act == "home" then typing.at = 0
+  elseif act == "end" then typing.at = n
+  elseif act == "next" or act == "up" or act == "down" then startTyping(info, key == "title" and "about" or "title")
+  elseif act == "done" then typing = nil
+  elseif act == "paste" then
+    local clip = r.APIExists("CF_GetClipboard") and r.CF_GetClipboard("") or ""
+    if clip ~= "" then put((tidy(clip))) end
+  else
+    local code = letter and letter > 0 and letter or ch>>24 == 117 and ch&0xFFFFFF or ch
+    if code >= 32 and code ~= 127 and code <= 0x10FFFF and n < 400 and (ch < 0x10000 or ch>>24 == 117) then put(utf8.char(code)) end
+  end
+  return true
+end
+
 ---------------------------------------------------------------- the list of songs
 
 local function isScore(name) return name:lower():match("%.(gpx?)$") or name:lower():match("%.(gp[345])$") end
@@ -72,10 +165,13 @@ local function readList()
   while true do
     local name = r.EnumerateSubdirectories(ROOT, i)
     if not name then break end
-    if r.file_exists(ROOT..sep..name..sep..name..".rpp") then list[#list+1] = name end
+    if r.file_exists(ROOT..sep..name..sep..name..".rpp") then
+      local info = readInfo(name)
+      list[#list+1] = {folder=name, title=info.title, about=info.about}
+    end
     i = i+1
   end
-  table.sort(list, function(a, b) return a:lower() < b:lower() end)
+  table.sort(list, function(a, b) return a.title:lower() < b.title:lower() end)
 end
 
 local function sourceOf(name)                             -- the Guitar Pro file in a song's folder
@@ -117,6 +213,10 @@ end
 
 ---------------------------------------------------------------- importing
 
+local function titleOf(song, file)
+  return song.title or (file:gsub("%.[^%.]*$", ""))
+end
+
 local function prepare(shift)
   local p = pending
   p.shift = shift
@@ -145,6 +245,8 @@ function U.offer(path)
     return
   end
   pending.part = pending.song.part
+  pending.info = {title=tidy(titleOf(pending.song, file)), about=tidy(pending.song.artist or "")}
+  typing = nil
   ui.screen, K.focus, ui.status = "import", nil, nil
 end
 
@@ -158,19 +260,21 @@ local function choose()
   if ok and path ~= "" then U.offer(path) end
 end
 
-local function titleOf(song, file)
-  return song.title or file:gsub("%.[^%.]*$", "")
-end
-
 local function build()
   local p = pending
-  local base = folderName(titleOf(p.song, p.file)..((p.song.artist or "") ~= "" and " - "..p.song.artist or ""))
+  local info = {title=tidy(p.info.title), about=tidy(p.info.about)}
+  if info.title == "" then info.title = tidy(titleOf(p.song, p.file)) end
+  typing = nil
+  local base = folderName(info.title..((p.song.artist or "") ~= "" and " - "..p.song.artist or ""))
   if (p.fit or 0) ~= 0 and p.shift == 0 then base = base.." (original tuning)" end
   local name, n = base, 1
   while r.file_exists(ROOT..sep..name..sep..name..".rpp") do
     local old = sourceOf(name)
     if old and contents(ROOT..sep..name..sep..old) == p.data then
-      if U.open(name) then E.say("You imported this song before, so your own copy is open.") end
+      if writeInfo(name, info) and U.open(name) then
+        tellProject(r.EnumProjects(-1, ""), info)
+        E.say("You imported this song before, so your own copy is open.")
+      end
       pending = nil
       return
     end
@@ -178,6 +282,7 @@ local function build()
     name = base.." ("..n..")"
   end
   quiet()
+  P.lookAgain()
   local ok, err = T.installSounds()
   if not ok then E.say(err) return end
   local dir = ROOT..sep..name
@@ -188,7 +293,7 @@ local function build()
   out:write(p.data) out:close()
   r.Main_OnCommand(41929, 0)
   local proj = r.EnumProjects(-1, "")
-  p.song.title = titleOf(p.song, p.file)
+  p.song.title = info.title
   r.PreventUIRefresh(1)
   local ran, whole = xpcall(P.build, debug.traceback, proj, p.song)
   r.PreventUIRefresh(-1)
@@ -200,6 +305,8 @@ local function build()
     E.say("Something went wrong. See the console window.")
     return
   end
+  writeInfo(name, info)
+  tellProject(proj, info)
   r.SetProjExtState(proj, EXT, "song", name)
   r.SetProjExtState(proj, EXT, "songfile", file)
   r.SetProjExtState(proj, EXT, "songshift", tostring(p.shift))
@@ -208,6 +315,10 @@ local function build()
   r.Main_SaveProjectEx(proj, dir..sep..name..".rpp", 8)   -- 8: the tab becomes this file
   pending = nil
   ui.screen, K.focus = "song", nil
+  local without = P.missing(p.song)
+  if #without > 0 then
+    E.say("REAPER doesn't have "..table.concat(without, " or ")..", so those tracks use the built-in sounds.")
+  end
   if not whole then E.say("Some sounds did not load. Restart REAPER and open the song again.") end
 end
 
@@ -235,7 +346,8 @@ function U.attach(proj)
   local _, part = r.GetProjExtState(proj, EXT, "songpart")
   local ok, song = pcall(L.build, raw, {shift=tonumber(shift) or 0})
   if not ok then E.say("The Guitar Pro file in this song's folder could not be read.") return cur end
-  song.title = titleOf(song, file)
+  cur.info = readInfo(name)
+  if not cur.info.saved then cur.info = {title=tidy(titleOf(song, file)), about=tidy(song.artist or "")} end
   cur.song, cur.before = song, P.countIn(song)
   for i = 0, r.CountTracks(proj)-1 do
     local tr = r.GetTrack(proj, i)
@@ -416,6 +528,63 @@ local function save(k, v) r.SetExtState(EXT, k, v, true) end
 
 function U.enterList() readList() listPage = 1 ui.screen, K.focus, ui.status = "songs", nil, nil end
 
+-- The screen that changes an imported song's name and description.
+local editing
+local function editInfo(folder, info, from)
+  P.lookAgain()
+  editing = {folder=folder, from=from, info={title=info.title, about=info.about}}
+  startTyping(editing.info, "title")
+  ui.screen, K.focus = "songinfo", nil
+end
+local function leaveInfo()
+  typing = nil
+  if editing.from == "song" and song() then ui.screen, K.focus = "song", nil else U.enterList() end
+end
+local function saveInfo()
+  local info = {title=tidy(editing.info.title), about=tidy(editing.info.about)}
+  if info.title == "" then E.say("A song needs a name.") return end
+  if not writeInfo(editing.folder, info) then return end
+  local cur = E.cur()
+  if song() and cur.name == editing.folder then
+    cur.info = info
+    tellProject(cur.project, info)
+    r.MarkProjectDirty(cur.project)
+  end
+  leaveInfo()
+end
+local function switchSounds()
+  local cur = E.cur()
+  if E.playing() then E.stop() end
+  local ok, err = T.installSounds()
+  if not ok then E.say(err) return end
+  r.Undo_BeginBlock2(cur.project)
+  local n = P.switch(cur.song, cur.tracks)
+  r.Undo_EndBlock2(cur.project, "Practice Coach: play the song through Dexed and MT Power Drum Kit", -1)
+  E.say(n == 0 and "The synths did not load. Restart REAPER and try again."
+    or fmt("%d track%s switched. Save the project in REAPER to keep it.", n, n == 1 and "" or "s"))
+end
+local function songInfo()
+  if not editing then U.enterList() return end
+  K.scene(0, 0, 0, K.w, K.h, 360, 0.55)
+  K.button("< Back", 10, 10, leaveInfo, {id="back"})
+  K.text("SONG", K.w/2, 16, "gold", "big", "center")
+  local pw = min(620, K.w-20)
+  local x, y = floor((K.w-pw)/2), 44
+  K.panel(x, y, pw, 104, "gold")
+  field("Name", editing.info, "title", x+14, y+12, pw-28, "The song's name")
+  field("Description", editing.info, "about", x+14, y+38, pw-28, "Anything you want to remember")
+  K.button("Save", x+pw-96, y+68, saveInfo, {w=82, h=24, on=true, color="gold", id="save"})
+  local cur = E.cur()
+  if song() and cur.name == editing.folder and P.canSwitch(cur.song, cur.tracks) then
+    y = y+114
+    K.panel(x, y, pw, 62, "gold")
+    K.wrap("This song still uses the built-in sounds. Switching keeps its notes and your recordings.", x+14, y+12, pw-150, "bone", 3)
+    K.button("Switch synths", x+pw-124, y+18, switchSounds, {w=110, h=24, id="switch"})
+  end
+  if not K.focus then K.focus = "save" end
+  clickedAway()
+end
+
 local function songs()
   K.scene(0, 0, 0, K.w, K.h, 360, 0.55)
   back("title")
@@ -437,11 +606,16 @@ local function songs()
     return
   end
   for i = 1, rows do
-    local name = list[(listPage-1)*rows+i]
-    if name then
+    local item = list[(listPage-1)*rows+i]
+    if item then
       local ry = y+8+(i-1)*25
+      local w = pw-98
       K.icon("pick_gold", x+12, ry+2)
-      K.button(fitText(name, pw-70), x+34, ry, function() U.open(name) end, {w=pw-48, h=21, id="song"..i})
+      K.button("", x+34, ry, function() U.open(item.folder) end, {w=w, h=21, id="song"..i})
+      local title = fitText(item.title, item.about == "" and w-16 or floor(w*0.6))
+      local tw = K.text(title, x+42, ry+6, "bone")
+      if item.about ~= "" then K.text(fitText(item.about, w-tw-32), x+56+tw, ry+6, "quiet") end
+      K.button("Edit", x+w+38, ry, function() editInfo(item.folder, item, "songs") end, {w=46, h=21, id="edit"..i})
     end
   end
   if pages > 1 then
@@ -461,19 +635,20 @@ local function import()
   K.text("IMPORT", K.w/2, 16, "gold", "big", "center")
   local pw = K.w-20
   local x, y = 10, 38
-  K.panel(x, y, pw, 48, "gold")
-  local right = K.measure(p.raw.format or "")+30
-  K.text(fitText(titleOf(s, p.file), pw-right-20), x+14, y+9, "gold")
-  K.text(p.raw.format or "", x+pw-14, y+9, "quiet", nil, "right")
+  K.panel(x, y, pw, 78, "gold")
+  field("Name", p.info, "title", x+14, y+8, pw-28, titleOf(s, p.file))
+  field("Description", p.info, "about", x+14, y+31, pw-28, "Anything you want to remember")
   local low, high = 999, 0
   for _, t in ipairs(s.tempos) do low, high = min(low, t.bpm), max(high, t.bpm) end
   local tempo = fmt("%.0f", low) == fmt("%.0f", high) and fmt("%.0f BPM", low) or fmt("%.0f to %.0f BPM", low, high)
   local bars = #s.bars == 1 and "1 bar" or #s.bars.." bars"
   local parts = #s.sections == 1 and "1 section" or #s.sections.." sections"
   local about = fmt("%s, %s, %s", tempo, bars, parts)
-  K.text(((s.artist or "") ~= "" and fitText(s.artist, pw-K.measure(about)-60)..".  " or "")..about, x+14, y+27, "bone")
+  K.text(about, x+14, y+59, "bone")
+  local format = p.raw.format or ""
+  if K.measure(format)+K.measure(about)+50 < pw then K.text(format, x+pw-14, y+59, "quiet", nil, "right") end
 
-  y = y+56
+  y = y+86
   local foot = 86
   local rows = max(1, (K.h-y-foot-44)//19)
   local ph = K.h-y-foot-16
@@ -521,6 +696,7 @@ local function import()
   end
   K.button("Build it", x+pw-bw-12, y+20, build, {w=bw, h=34, on=true, color="gold", id="build"})
   if not K.focus then K.focus = "build" end
+  clickedAway()
 end
 
 local function stage()
@@ -557,12 +733,15 @@ local function stage()
   local x, right = 96, K.w-10
   local y = 6
   local bx = K.button("Songs", x, y, function() if playing then E.stop() end U.enterList() end, {id="songs"})
+  bx = K.button("Edit", bx, y, function() if playing then E.stop() end editInfo(cur.name, cur.info, "song") end, {id="edit"})
   local tempo = s.tempos[1].bpm
   for _, m in ipairs(s.tempos) do if m.qn <= max(0, qn or from)+1e-6 then tempo = m.bpm end end
   local speed = rate()
   local meter = fmt("%.0f BPM, %d/%d", tempo*speed, bar.num, bar.den)
   K.text(meter, right, y+5, "gold", nil, "right")
-  K.text(fitText(s.title..((s.artist or "") ~= "" and " - "..s.artist or ""), right-bx-K.measure(meter)-22), bx+6, y+5, "bone")
+  local room = right-bx-K.measure(meter)-22
+  local tw = K.text(fitText(cur.info.title, room), bx+6, y+5, "bone")
+  if cur.info.about ~= "" and room-tw > 60 then K.text(fitText(cur.info.about, room-tw-14), bx+20+tw, y+5, "quiet") end
 
   y = y+24
   bx = K.button("<", x, y, function() pickSection(sg.section-1) end, {id="earlier"})
@@ -678,7 +857,7 @@ local function stage()
 end
 
 function U.draw(screen)
-  if screen == "songs" then songs() elseif screen == "import" then import() else stage() end
+  if screen == "songs" then songs() elseif screen == "import" then import() elseif screen == "songinfo" then songInfo() else stage() end
 end
 
 function U.enter()
@@ -689,7 +868,8 @@ function U.key(ch)
   local s = ui.screen
   if ch == 27 then
     if s == "song" and song() and E.playing() then E.stop() end
-    if s == "songs" then ui.screen, K.focus = "title", nil else U.enterList() end
+    if s == "songinfo" and editing then leaveInfo()
+    elseif s == "songs" then ui.screen, K.focus = "title", nil else U.enterList() end
     return
   end
   if s ~= "song" or not song() then return end

@@ -1,0 +1,88 @@
+desc:Practice Coach to Dexed
+// Sits in front of Dexed on a track of an imported song and changes only what Dexed hears.
+// - Every note goes out on a channel of its own (2 to 16), which Dexed takes as MPE. So a bent
+//   string bends alone while the others ring. Dexed's MPE bend range is 24 half-steps.
+// - The wheel of the song spans twelve half-steps on every channel.
+// - Program changes stay behind, because Dexed would swap its sound for one from its own bank.
+// - On guitars and basses, velocity 64 or lower means palm-muted and 40 or lower dead, as in
+//   pc_song.jsfx. Here those become short notes.
+slider1:110<20,400,5>Palm mute length (ms)
+slider2:35<10,200,5>Dead note length (ms)
+
+in_pin:none
+out_pin:none
+
+@init
+ext_noinit = 1;
+// One slot for each channel out: note, channel in, samples left before it ends (-1: no limit), age.
+s_on = 0; s_note = 16; s_from = 32; s_left = 48; s_age = 64; c_bend = 80;
+memset(0, 0, 96);
+i = 0; loop(16, c_bend[i] = 8192; i += 1; );
+clock = 0; plucked = 0;
+
+function note_off(at, ch) (
+  s_on[ch] ? ( midisend(at, 0x80|ch, s_note[ch], 0); s_on[ch] = 0; clock += 1; s_age[ch] = clock; );
+);
+function send_bend(at, ch) local(v) (
+  v = 8192+floor((c_bend[s_from[ch]]-8192)*0.5+0.5);
+  midisend(at, 0xE0|ch, v&127, v>>7);
+);
+// Ends the short notes whose time is up before a point in the block.
+function run_to(at) local(i, first, k) (
+  while (
+    first = -1; i = 1;
+    loop(15,
+      s_on[i] && s_left[i] >= 0 && s_left[i] <= at ? ( first < 0 || s_left[i] < s_left[first] ? first = i; );
+      i += 1;
+    );
+    first > 0 ? note_off(max(0, s_left[first]), first);
+    first > 0;
+  );
+);
+function release(at, from, note) local(i) (
+  i = 1; loop(15, s_on[i] && s_from[i] == from && s_note[i] == note ? note_off(at, i); i += 1; );
+);
+function note_on(at, from, note, vel) local(i, best, ms) (
+  release(at, from, note);
+  // The channel that has been silent longest, or else the oldest note.
+  best = 1; i = 2;
+  loop(14,
+    s_on[i] < s_on[best] || (s_on[i] == s_on[best] && s_age[i] < s_age[best]) ? best = i;
+    i += 1;
+  );
+  note_off(at, best);
+  ms = 0;
+  plucked ? (
+    vel <= 40 ? ( ms = slider2; vel = 55; ) :
+    vel <= 64 ? ( ms = slider1; vel = 60+floor((vel-41)*60/23); ) :
+    vel = 40+floor((vel-65)*87/62);
+  );
+  s_on[best] = 1; s_note[best] = note; s_from[best] = from;
+  s_left[best] = ms ? at+floor(ms*srate/1000) : -1;
+  clock += 1; s_age[best] = clock;
+  midisend(at, 0x90|best, note, max(1, min(127, vel)));
+  send_bend(at, best);
+);
+
+@block
+while (midirecv(at, m1, m2, m3)) (
+  st = m1&0xF0; ch = m1&0x0F;
+  run_to(at);
+  st == 0x90 && m3 > 0 ? note_on(at, ch, m2, m3) :
+  st == 0x80 || st == 0x90 ? release(at, ch, m2) :
+  st == 0xE0 ? (
+    c_bend[ch] = m2+m3*128;
+    i = 1; loop(15, s_on[i] && s_from[i] == ch ? send_bend(at, i); i += 1; );
+  ) :
+  st == 0xC0 ? ( plucked = (m2 >= 24 && m2 <= 39) || m2 == 46 || (m2 >= 104 && m2 <= 107); ) :
+  st == 0xB0 ? (
+    m2 == 120 || m2 == 123 ? (
+      i = 1; loop(15, note_off(at, i); i += 1; );
+      midisend(at, 0xB0, m2, m3);
+    ) :
+    m2 == 0 || m2 == 32 || m2 == 6 || m2 == 38 || (m2 >= 98 && m2 <= 101) ? 0 :   // bank and bend range
+    midisend(at, 0xB0, m2, m3);
+  );
+);
+run_to(samplesblock-1);
+i = 1; loop(15, s_on[i] && s_left[i] >= 0 ? s_left[i] = max(0, s_left[i]-samplesblock); i += 1; );

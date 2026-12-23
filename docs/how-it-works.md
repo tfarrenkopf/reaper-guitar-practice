@@ -24,13 +24,15 @@ Everything the player needs is in `Reaper Practice/`.
 | `coach/import/gpif.lua`, `binary.lua` | Read Guitar Pro 6 to 8, and 3 to 5, into the same tables |
 | `coach/import/song.lua` | Writes out repeats, works out pitches, times, tempo map, sections and MIDI |
 | `coach/import/project.lua` | Lays the song out as a REAPER project |
+| `coach/import/dexed.lua` | Dexed sounds, one for each kind of instrument |
 | `coach/pixel.lua` | Pixel art, pixel type, panels, buttons |
 | `coach/neck.lua` | Fretboard and chord boxes |
 | `coach/progress.lua` | XP, ranks, stars, medals, day streak |
 | `coach/worlds.lua` | World names and the one-line description of each level |
 | `coach/art/` | Pictures and fonts, made by `tools/art/` |
 | `coach/pc_guitar.jsfx`, `pc_bass.jsfx`, `pc_drums.jsfx` | The band's sounds |
-| `coach/pc_song.jsfx` | The sounds of imported songs, eight kinds in one file |
+| `coach/pc_dexed.jsfx`, `pc_mtkit.jsfx` | Fit a song's MIDI to Dexed and to MT Power Drum Kit |
+| `coach/pc_song.jsfx` | The sounds of imported songs without those plugins, eight kinds in one file |
 | `coach/staff.lua` | Puts our engraving inside Guitar Tab View |
 | `Guitar Tab View/` | Third-party note editor, opened from More > Note editor. Its staff drawing is changed |
 
@@ -99,6 +101,22 @@ What the REAPER project holds:
 The sheet music is drawn from the copy of the Guitar Pro file next to the project, not from the MIDI. Edits to the MIDI change
 the sound, not the page.
 
+The player asked for Dexed on every instrument track and MT Power Drum Kit on the drums. The levels keep the built-in sounds.
+
+- Each track gets a small JSFX and then the plugin. The JSFX changes only what the plugin hears, so the MIDI item is the same
+  with either kind of sound, and `P.switch` can move an older song over by swapping effects.
+- `pc_dexed.jsfx` puts every note on its own channel, because Dexed bends all notes of a channel together, listens to all
+  channels at once, and only has a fixed bend range (24 half-steps) in MPE mode. It holds back program changes, which would
+  swap Dexed's sound, and makes palm-muted and dead notes short.
+- `dexed.lua` sets a sound through Dexed's parameters, by name. Dexed 1.0 and 1.1 spell some names differently: both are there.
+  A track gets the sound for the program that plays most of its notes.
+- MT Power Drum Kit follows General MIDI except for the hi-hat pedal (65, while 44 is half open), and has no second ride or hand
+  percussion. `pc_mtkit.jsfx` moves those to the nearest piece. The map came from a third-party table, not from the maker.
+- If REAPER doesn't list a plugin, its tracks fall back to `pc_song.jsfx` or `pc_drums.jsfx`, and the coach says so.
+
+A song's name and description are in `name and description.txt` in its folder. The folder and project file keep the name from
+the import.
+
 `installSounds` writes `pc_song.jsfx` out eight times, each with another default for `slider1`. The list is in `project.lua` and
 must match `kind_of` in the synth.
 
@@ -139,4 +157,6 @@ Lead 2, 4, 7 and 8. Dyads 2 to 8, the results screen and trophies have not. Impo
 tried with one song (Guitar Pro 6, one clean guitar, 11 bars): the file dialog, import, build, tracks, regions, tempo map, playback,
 section loop, speed-up, Stage and Sheet view and the Songs list work. Not seen there: a song with drums, bass or several parts,
 dropping a file, original pitch, recording over a song, and opening a song that isn't already in a project tab. The rest was checked
-only in the stand-in: 190 Guitar Pro files. Nobody has judged the song sounds by ear.
+only in the stand-in: 190 Guitar Pro files. Nobody has judged the song sounds by ear. The Dexed sounds and bends were measured
+in the Linux builds of Dexed 1.0.1 and 1.1.1. Dexed, MT Power Drum Kit, the text fields and Switch synths have not been seen
+in REAPER.

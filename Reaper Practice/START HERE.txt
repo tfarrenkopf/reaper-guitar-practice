@@ -56,6 +56,8 @@ PLAYING
 GUITAR PRO SONGS
 - Choose Songs > Import, or drop a file on the window. It takes .gp, .gpx, .gp5,
   .gp4 and .gp3.
+- Name and Description are yours to change. Click one and type. Edit, in the
+  Songs list or next to an open song, changes them later.
 - Click the track you want to practice. If its frets fit your guitar at another
   pitch, "My tuning" moves the whole band to C standard. "Original pitch"
   leaves the song where it was written.
@@ -69,7 +71,12 @@ GUITAR PRO SONGS
   can play it yourself.
 - Keys: Space play or stop, 1 to 9 pick a section, 0 whole song, < and > step,
   - and + speed, L loop, P part, M its sound, N notes, V view, Esc back.
-- To use your own amp or synth plugins, swap the effect on that track in REAPER.
+- Instruments play through Dexed and drums through MT Power Drum Kit, if you
+  have them. If not, small built-in sounds play. For a song built without them,
+  open it and choose Edit, then Switch synths. Save the project afterwards.
+- Dexed keeps one sound per track. Pick another in its window in REAPER.
+- To use your own amp or synth plugins, swap Dexed or the kit on that track, and
+  remove the "Practice Coach to ..." effect in front of it.
 - The count-in takes one bar, so REAPER's own bar numbers are one ahead.
 
 YOUR OWN SONG

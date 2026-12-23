@@ -9,7 +9,7 @@ local function problem(...) problems = problems+1 print("PROBLEM: "..string.form
 for _, name in ipairs({"Practice Coach", "Guitar Tab View/Guitar Tab View", "coach/dyads", "coach/glyphs", "coach/ink",
   "coach/lead", "coach/level1", "coach/levels", "coach/neck", "coach/page", "coach/pixel", "coach/progress",
   "coach/rhythm", "coach/score", "coach/screens", "coach/songpage", "coach/songs", "coach/staff", "coach/symbols", "coach/worlds",
-  "coach/import/binary", "coach/import/container", "coach/import/gpif", "coach/import/project", "coach/import/song", "coach/art/art"}) do
+  "coach/import/binary", "coach/import/dexed", "coach/import/container", "coach/import/gpif", "coach/import/project", "coach/import/song", "coach/art/art"}) do
   local ok, err = loadfile(app..name..".lua")
   if not ok then problem("%s", err) end
 end
@@ -78,6 +78,14 @@ local good, err = pcall(function()
   gfx = setmetatable({x=0, y=0, measurestr=function(s) return #s*7, 14 end}, {__index=function() return function() return 1 end end})
   dofile(app.."coach/songpage.lua")(app.."coach/", S).draw({song=song, track=song.tracks[1], bar=1}, 0, 0, 1200, 400)
 end)
+local X = dofile(app.."coach/import/dexed.lua")
+for program = 0, 127 do
+  local kind = X.kindOf(program)
+  if not X.patches[kind] or #X.patches[kind] ~= 6 then problem("no Dexed sound for program %d", program) end
+end
+for kind in pairs(X.patches) do
+  for name, v in pairs(X.settings(kind)) do if v < 0 or v > 1 then problem("Dexed sound %s: %s is out of range", kind, name) end end
+end
 if not good then problem("song import: %s", err) end
 print(string.format("%d levels, %d bars, %d problems", levels, bars, problems))
 os.exit(problems == 0)

@@ -10,7 +10,7 @@ There are 24 metal-flavoured levels in C standard (C F Bb Eb G C), in three work
 | The Storm Spire | Lead | C minor pentatonic, blues, natural minor and Phrygian, bends and phrasing |
 
 Every level shows standard notation, tab, the fretboard, chord boxes and a line on why each part is there.
-A band made of small built-in synths plays along. Current version: 2.1.0.
+A band made of small built-in synths plays along. Current version: 2.2.0.
 
 It also imports your own **Guitar Pro songs** (`.gp`, `.gpx`, `.gp5`, `.gp4`, `.gp3`). Each one becomes a REAPER project with a
 named track for every instrument, and opens in the same window with its sheet music, tab and fretboard.
@@ -30,9 +30,14 @@ Controls, reading the music and guitar input are explained in [START HERE.txt](R
 
 ### Importing a song
 
-Choose **Songs > Import**, or drop a Guitar Pro file on the window. The next screen lists its tracks with their instruments,
+Choose **Songs > Import**, or drop a Guitar Pro file on the window. The next screen has the song's name and description, which
+you can change, and lists its tracks with their instruments,
 MIDI channels and tunings. Pick the one you want to practice, choose between your C standard tuning and the original pitch,
 and press **Build it**. The song and a copy of the file are kept in `Reaper Practice/Projects/Songs/`.
+
+Songs play through two free plugins: [Dexed](https://asb2m10.github.io/dexed/) for the instruments and
+[MT Power Drum Kit](https://www.powerdrumkit.com/) for the drums. A track whose plugin isn't installed uses a small built-in
+sound. After installing one, open the song and choose **Edit > Switch synths**.
 
 ### Updating a copy you already use
 

@@ -132,6 +132,25 @@ api.Main_SaveProjectEx=function(p,f) p.name=f local h=assert(io.open(f,"w")) h:w
 api.Main_openProject=function(f) curp.name=f:gsub("^noprompt:","") for _,q in ipairs(SAVED or {}) do if q.name==curp.name then for k,v in pairs(q) do curp[k]=v end end end end
 api.GetMediaItemInfo_Value=function(i,k) return i.v[k] end
 DROP=nil function g.getdropfile(i) if i==-1 then DROP=nil return 0 end if DROP then return 1,DROP end return 0 end
+-- Dexed and MT Power Drum Kit, with the parameter names of Dexed 1.0. NOSYNTHS takes them away.
+NOSYNTHS=os.getenv("NOSYNTHS")=="1"
+local synths={"VSTi: Dexed (Digital Suburban)","VST3i: Dexed (Digital Suburban)","VST3i: MT-PowerDrumKit (MANDA AUDIO) (16 out)"}
+api.APIExists=function(n) return n=="EnumInstalledFX" end
+api.EnumInstalledFX=function(i) if NOSYNTHS or not synths[i+1] then return false end return true,synths[i+1],"" end
+local dx={"Cutoff","Resonance","Output","MonoMode","MASTER TUNE ADJ","ALGORITHM","FEEDBACK","OSC KEY SYNC","LFO SPEED","LFO DELAY","LFO PM DEPTH","LFO AM DEPTH","LFO KEY SYNC","LFO WAVE","TRANSPOSE","P MODE SENS."}
+for _,k in ipairs({"RATE","LEVEL"}) do for i=1,4 do dx[#dx+1]="PITCH EG "..k.." "..i end end
+for o=1,6 do for _,k in ipairs({"RATE","LEVEL"}) do for i=1,4 do dx[#dx+1]="OP"..o.." EG "..k.." "..i end end
+ for _,n in ipairs({"OUTPUT LEVEL","MODE","F COARSE","F FINE","OSC DETUNE","BREAK POINT","L SCALE DEPTH","R SCALE DEPTH","L KEY SCALE","R KEY SCALE","RATE SCALING","A MOD SENS.","KEY VELOCITY","SWITCH"}) do dx[#dx+1]="OP"..o.." "..n end end
+local addJS=api.TrackFX_AddByName
+api.TrackFX_AddByName=function(t,n) if n:match("^VST") then for _,s in ipairs(synths) do if s==n then t.fx[#t.fx+1]={n=n,set={}} return #t.fx-1 end end return -1 end return addJS(t,n) end
+api.TrackFX_GetCount=function(t) return #t.fx end
+api.TrackFX_GetFXName=function(t,i) return true,t.fx[i+1].n end
+api.TrackFX_Delete=function(t,i) assert(table.remove(t.fx,i+1)) return true end
+api.TrackFX_GetNumParams=function(t,i) return t.fx[i+1].n:match("Dexed") and #dx or 0 end
+api.TrackFX_GetParamName=function(t,f,i) return true,dx[i+1] end
+api.TrackFX_SetParamNormalized=function(t,f,i,v) assert(v>=0 and v<=1,dx[i+1]) t.fx[f+1].set[dx[i+1]]=v return true end
+api.GetSetProjectNotes=function(p,set,v) if set then p.notes=v end return p.notes or "" end
+api.Undo_BeginBlock2=function() end api.Undo_EndBlock2=function() end
 PROJS=projs
 realdo(SRC.."/Practice Coach.lua")
 EXIT=function() ex() end
