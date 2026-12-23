@@ -1,6 +1,6 @@
 The three fonts baked into font_big.png, font_body.png and the title in icons.png
 are used under the SIL Open Font License 1.1. All other art here was made for
-Practice Coach.
+Reaper Guitar Practice.
 
 Press Start 2P: Copyright 2012 The Press Start 2P Project Authors (cody@zone38.net), with Reserved Font Name "Press Start 2P".
 Jersey 10: Copyright 2023 The Soft Type Project Authors (https://github.com/scfried/soft-type-jersey)

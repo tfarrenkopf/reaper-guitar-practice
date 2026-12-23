@@ -33,8 +33,11 @@ end
 L.harmonicAt = harmonicAt
 
 -- Returns the raw score, or nil and a sentence for the player.
+local hole = ("\0"):rep(4096)
 function L.read(data)
   if #data < 40 then return nil, "This file is empty." end
+  -- A download that broke off can have the right size, with nothing but zeros where the rest should be.
+  if not data:sub(-32):find("[^%z]") or data:find(hole, 1, true) then return nil, "Part of this file is missing. It may not be fully downloaded." end
   local ok, raw = pcall(function()
     if data:sub(2, 19) == "FICHIER GUITAR PRO" then return readBinary(data, harmonicAt) end
     local xml = container.gpif(data)
@@ -51,7 +54,7 @@ end
 
 ---------------------------------------------------------------- tuning
 
-L.guitar = {60, 55, 51, 46, 41, 36}                       -- the player's guitar: C standard
+L.guitar = {60, 55, 51, 46, 41, 36}                       -- the player's guitar: C standard, until tuning.lua sets another
 local letters = {[0]="C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B"}
 function L.noteName(pitch) return letters[pitch%12] end
 
@@ -71,7 +74,7 @@ function L.tuningName(track)
   if not t then return end
   for s = #t, 1, -1 do names[#names+1] = L.noteName(t[s]) end
   local list = table.concat(names, " ")
-  local known = {["E A D G B E"]="E standard", ["Eb Ab C# F# Bb Eb"]="Eb standard", ["D G C F A D"]="D standard",
+  local known = {["F Bb Eb Ab C F"]="F standard", ["E A D G B E"]="E standard", ["Eb Ab C# F# Bb Eb"]="Eb standard", ["D G C F A D"]="D standard",
     ["C# F# B E Ab C#"]="C# standard", ["C F Bb Eb G C"]="C standard", ["B E A D F# B"]="B standard",
     ["D A D G B E"]="Drop D", ["C# Ab C# F# Bb Eb"]="Drop C#", ["C G C F A D"]="Drop C", ["B F# B E Ab C#"]="Drop B",
     ["Bb F Bb Eb G C"]="Drop Bb", ["A E A D F# B"]="Drop A", ["B E A D G B E"]="7-string, B standard",

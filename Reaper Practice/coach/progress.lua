@@ -57,9 +57,9 @@ G.medals = {
     function() for _, w in ipairs(M.workouts) do for _, l in ipairs(w.levels) do if G.stars(l) > 0 then return true end end end end},
   {"hand",  "Right hand", "Finish 100 loops", function() return num("loops") >= 100 end},
   {"eye",   "By heart", "Finish 12 loops with the notes hidden", function() return num("blind") >= 12 end},
-  {"bolt",  "Up to speed", "Let a Build loop climb to its target tempo", function() return num("full") > 0 end},
+  {"bolt",  "Up to speed", "Let a Build loop climb to its goal tempo", function() return num("full") > 0 end},
   {"seven", "Odd one out", "Play the piece in 7/8 to the end", function() return G.stars(world("rhythm").levels[5]) > 0 end},
-  {"tri",   "Shape shifter", "Two clean passes on four levels of Dyads and triads", function() return cleans(world("dyads")) >= 4 end},
+  {"tri",   "Shape shifter", "Two clean runs on four levels of Dyads and triads", function() return cleans(world("dyads")) >= 4 end},
   {"cal",   "Seven day run", "Practice seven days in a row", function() return num("best") >= 7 end},
   {"clock", "Ten hours in", "Play for ten hours in total", function() return num("seconds") >= 36000 end},
   {"anvil", "The Foundry", "Clear every level of Rhythm", function() return allClean(world("rhythm")) end},
@@ -110,7 +110,7 @@ function G.pieceDone(level)
 end
 function G.cleanDone(level, count)
   save("clean_"..id(level), count)
-  G.add(count == 2 and 120 or 80, "Clean pass")
+  G.add(count == 2 and 120 or 80, "Clean run")
 end
 
 local kept = 0

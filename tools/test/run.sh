@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: ./run.sh "path/to/Reaper Practice" [levels|engraving|tabview|all|shots|zip|songs FILE...]
+# Usage: ./run.sh "path/to/Reaper Practice" [levels|engraving|tabview|all|switch|shots|zip|songs FILE...|library FOLDER|crash FOLDER|big [COUNT]|record|rename|pitch [FILE]|screens [FILE]]
 # Needs Lua 5.4 (or gcc and liblua5.4) and, for pictures, Python 3 with Pillow.
 # WW and HH set the window size, 1600 x 1000 if not given.
 set -e
@@ -17,10 +17,27 @@ case "${2:-all}" in
   engraving) $lua "$here/check_engraving.lua" ;;
   tabview) $lua "$here/check_tabview.lua" ;;
   all) $lua "$here/run_all_levels.lua" ;;
+  record) $lua "$here/run_record.lua"; python3 "$here/render.py" "${WW:-1600}" "${HH:-1000}" "$PC_TMP"/sh_*.txt; echo "Pictures in $PC_TMP" ;;
+  pitch) PC_SONG=${3:+$(realpath "$3")}; export PC_SONG
+    $lua "$here/run_pitch.lua"; python3 "$here/render.py" "${WW:-1600}" "${HH:-1000}" "$PC_TMP"/sh_*.txt; echo "Pictures in $PC_TMP" ;;
+  screens) PC_SONG=${3:+$(realpath "$3")}; export PC_SONG
+    $lua "$here/run_screens.lua"; python3 "$here/render.py" "${WW:-1600}" "${HH:-1000}" "$PC_TMP"/sh_*.txt; echo "Pictures in $PC_TMP" ;;
+  rename) $lua "$here/run_rename.lua" ;;
+  switch) $lua "$here/run_switch.lua" ;;
   shots) $lua "$here/shots.lua"; python3 "$here/render.py" "${WW:-1600}" "${HH:-1000}" "$PC_TMP"/sh_*.txt; echo "Pictures in $PC_TMP" ;;
   songs)
     shift 2; [ $# -gt 0 ] || { echo "Give one or more Guitar Pro files."; exit 1; }
     PC_SONGS=$(for f in "$@"; do realpath "$f"; done); export PC_SONGS
     $lua "$here/run_songs.lua"; python3 "$here/render.py" "${WW:-1600}" "${HH:-1000}" "$PC_TMP"/sh_*.txt; echo "Pictures in $PC_TMP" ;;
+  library)
+    [ -d "$3" ] || { echo "Give a folder of Guitar Pro files."; exit 1; }
+    PC_FOLDER=$(realpath "$3"); export PC_FOLDER
+    $lua "$here/run_library.lua"; python3 "$here/render.py" "${WW:-1600}" "${HH:-1000}" "$PC_TMP"/sh_*.txt; echo "Pictures in $PC_TMP" ;;
+  crash)
+    [ -d "$3" ] || { echo "Give a small folder of Guitar Pro files."; exit 1; }
+    PC_FOLDER=$(realpath "$3"); export PC_FOLDER
+    $lua "$here/run_crash.lua" ;;
+  big) PC_COUNT=${3:-6000}; export PC_COUNT
+    $lua "$here/run_big.lua"; python3 "$here/render.py" "${WW:-1600}" "${HH:-1000}" "$PC_TMP"/sh_*.txt; echo "Pictures in $PC_TMP" ;;
   zip) out="$PWD/Reaper Practice.zip"; rm -f "$out"; (cd "$PC_TMP" && mv src "Reaper Practice" && zip -qr "$out" "Reaper Practice"); echo "$out" ;;
 esac

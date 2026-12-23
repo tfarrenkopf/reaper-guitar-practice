@@ -18,7 +18,7 @@ local function chains(p)
   end
   return out
 end
-local fits = {["pc_dexed.jsfx > VST3i: Dexed (Digital Suburban)"]=true, ["pc_mtkit.jsfx > VST3i: MT-PowerDrumKit (MANDA AUDIO) (16 out)"]=true}
+local fits = {["VST3i: Dexed (Digital Suburban)"]=true, ["VST3i: MT-PowerDrumKit (MANDA AUDIO) (16 out)"]=true}
 local count = 0
 for file in os.getenv("PC_SONGS"):gmatch("[^\n]+") do
   DROP = file

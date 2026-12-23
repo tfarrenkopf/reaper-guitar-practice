@@ -51,36 +51,46 @@ local function rankBar(x, y, w)
 end
 
 local function back(where)
-  K.button("< Back", 10, 10, function() go(where or "title") end, {id="back"})
+  K.button("Back", 10, 10, function() go(where or "title") end, {id="back", sign="back"})
 end
 
 ---------------------------------------------------------------- title
+
+-- The Metal Drum Browser is a script of its own. If it is open already, this closes it.
+local function openDrums()
+  local sep = package.config:sub(1,1)
+  local path = r.GetResourcePath()..sep.."Scripts"..sep.."Metal Drum Browser"..sep.."Metal Drum Browser.lua"
+  if not r.file_exists(path) then E.say("The Metal Drum Browser is not in REAPER's Scripts folder.") return end
+  local id = r.AddRemoveReaScript(true, 0, path, true)
+  if id and id > 0 then r.Main_OnCommand(id, 0) else E.say("The drums did not open. You can also find them under Insert in REAPER's menu.") end
+end
 
 local function title()
   K.scene(0, 0, 0, K.w, K.h, 360)
   local cx = floor(K.w/2)
   local a, ah = K.iconSize("logo1")
-  local b = K.iconSize("logo2")
+  local b, c = K.iconSize("logo2"), K.iconSize("logo3")
   local bob = K.motion and floor(sin(K.t*1.4)*2+0.5) or 0
-  local lx, ly = floor(cx-(a+b+4)/2), floor(K.h*0.10)+bob
-  K.icon("logo1", lx, ly) K.icon("logo2", lx+a+4, ly)
+  local lx, ly = floor(cx-(a+b+c+8)/2), floor(K.h*0.10)+bob
+  K.icon("logo1", lx, ly) K.icon("logo2", lx+a+4, ly) K.icon("logo3", lx+a+b+8, ly)
 
   local l = lastLevel()
   local x, y, w = cx-110, floor(K.h*0.10)+ah+22, 220
   local streak = G.streakNow()
-  K.panel(x-10, y-10, w+20, 167, "gold")
+  K.panel(x-10, y-10, w+20, 192, "gold")
   local items = {
-    {l and "Continue: "..l.title:gsub("Dyads and triads", "Dyads").." "..l.level or "Start playing", resume, "continue", true},
-    {"Pick a lesson", function() if l then pointAt(l) end walk.x = nil go("map") end, "map"},
-    {"Songs", function() E.songs.enterList() end, "songs"},
-    {"Trophies", function() go("trophies") end, "trophies"},
-    {"Options", function() ui.from = "title" go("options") end, "options"},
-    {"How to play", function() go("help") end, "help"},
+    {l and "Continue: "..l.title:gsub("Dyads and triads", "Dyads").." "..l.level or "Start playing", resume, "continue", "play", true},
+    {"Pick a level", function() if l then pointAt(l) end walk.x = nil go("map") end, "map", "levels"},
+    {"Song library", function() E.songs.enterList() end, "songs", "songs"},
+    {"Metal drums", openDrums, "drums", "drums"},
+    {"Trophies", function() go("trophies") end, "trophies", "trophy"},
+    {"Options", function() ui.from = "title" go("options") end, "options", "options"},
+    {"How to play", function() go("help") end, "help", "help"},
   }
   if not K.focus then K.focus = "continue" end
   for i, it in ipairs(items) do
     local by = y+(i-1)*25
-    local _, lit = K.button(it[1], x, by, it[2], {w=w, id=it[3], h=21, on=it[4], color="gold"})
+    local _, lit = K.button(it[1], x, by, it[2], {w=w, id=it[3], h=21, sign=it[4], on=it[5], color="gold"})
     if lit then K.icon("cursor", x-24+(K.motion and floor(sin(K.t*6)*1.5+0.5) or 0), by+2) end
   end
   local beat = K.motion and floor(K.t*2.4)%4 or 0
@@ -184,9 +194,9 @@ local function map()
   local sx = K.w-20-right
   stars(G.stars(l), sx+38, py+12, 24)
   K.button(G.stars(l) > 0 and "Play again" or "Start", sx, py+36, function() start(l) end,
-    {w=right-6, h=30, on=true, color=world.color, id="start"})
+    {w=right-6, h=30, on=true, color=world.color, id="start", sign="play"})
   local c = G.clean(l)
-  K.text(c >= 2 and "Cleared" or c == 1 and "One clean pass to go" or G.stars(l) == 1 and "Two clean passes to go" or "Not played yet",
+  K.text(c >= 2 and "Cleared" or c == 1 and "One clean run to go" or G.stars(l) == 1 and "Two clean runs to go" or "Not played yet",
     sx+(right-6)/2, py+74, "quiet", nil, "center")
   if not K.focus then K.focus = "start" end
 end
@@ -207,9 +217,13 @@ local function describe(ev)
 end
 
 local nextOf = {all="home", home="hidden", hidden="all", auto="on", on="off", off="auto", stage="sheet", sheet="stage"}
-local notesName = {all="All", home="Home only", hidden="Hidden"}
+local notesName = {all="All", home="C only", hidden="Hidden"}
 local guideName = {auto="Auto", on="On", off="Off"}
-local viewName = {stage="Stage", sheet="Sheet"}
+local notesHelp = {all="Every note is shown.", home="Only C notes and C chords are shown. Play the rest from memory.", hidden="No notes are shown. Play from memory."}
+local guideHelp = {auto="The guide guitar plays along while you learn, then leaves you alone.", on="The guide guitar plays your part with you.", off="You play alone with the band."}
+
+local function turnNotes() st.notes = nextOf[st.notes] E.selectView() E.say(notesHelp[st.notes]) end
+local function turnGuide() st.guide = nextOf[st.guide] E.say(guideHelp[st.guide]) end
 
 local function drawFx(x, y)
   local now = r.time_precise()
@@ -255,9 +269,14 @@ local function stage(cur)
   -- the middle column of controls
   local x, right = 96, K.w-bw-8
   local y = 6
-  local bx = K.button("Map", x, y, function() if playing then E.stop() end pointAt(w) go("map") end, {id="map"})
+  local bx = K.button("Levels", x, y, function() if playing then E.stop() end pointAt(w) go("map") end, {id="map", sign="levels"})
   K.text(w.title:gsub("Dyads and triads", "Dyads").." "..w.level, bx+6, y+5, world.color)
-  K.text(w.name, bx+14+K.measure(w.title:gsub("Dyads and triads", "Dyads").." "..w.level), y+5, "bone")
+  local nx = bx+14+K.measure(w.title:gsub("Dyads and triads", "Dyads").." "..w.level)
+  nx = nx+K.text(w.name, nx, y+5, "bone")+10
+  if E.songs.pitch() ~= 0 then                            -- the page stays written in C standard
+    local text = "For "..E.songs.tuningNow()
+    if nx+K.measure(text) < right-54 then K.text(text, nx, y+5, "quiet") end
+  end
   stars(G.stars(w), right-48, y+2)
 
   y = y+24 bx = x
@@ -277,11 +296,8 @@ local function stage(cur)
   end
 
   y = y+24 bx = x
-  bx = K.button(playing and "Stop" or "Play", bx, y, E.toggle, {w=62, on=true, color=playing and "red" or "gold", id="play"})
-  if piece then
-    bx = K.button("Rec", bx, y, function() if E.recording() then E.stop() else E.record() end end,
-      {on=E.recording(), color="red", id="rec"})
-  end
+  bx = K.button(playing and "Stop" or "Play", bx, y, E.toggle, {w=62, on=true, color=playing and "red" or "gold", id="play", sign=playing and "stop" or "play"})
+  bx = K.button(E.recording() and "Stop" or "Record", bx, y, E.rec.open, {on=E.recording(), color="red", id="rec", sign=E.recording() and "stop" or "record"})
   bx = K.button("-5", bx+4, y, function() E.setTempo(bpm-5) end, {id="slower"})
   local tempoW = 86
   K.text(fmt("%.0f BPM", bpm), bx+tempoW/2-2, y, bpm >= w.target-0.5 and "gold" or "bone", nil, "center")
@@ -289,14 +305,20 @@ local function stage(cur)
   bx = K.button("+5", bx+tempoW, y, function() E.setTempo(bpm+5) end, {id="faster"})
   K.text("Goal "..w.target, bx+2, y+5, "quiet")
   bx = bx+K.measure("Goal "..w.target)+10
-  K.button(fmt("Clean pass %d/2", cur.clean), bx, y, E.cleanPass, {on=cur.clean == 2, color="gold", id="clean"})
+  K.button(fmt("Played it clean %d/2", cur.clean), bx, y, E.cleanPass, {on=cur.clean == 2, color="gold", id="clean", sign="check"})
 
   y = y+24 bx = x
-  bx = K.button("Notes: "..notesName[st.notes], bx, y, function() st.notes = nextOf[st.notes] E.selectView() end, {id="notes"})
-  bx = K.button("Guide: "..guideName[st.guide], bx, y, function() st.guide = nextOf[st.guide] end, {id="guide"})
-  bx = K.button("Speed up: "..(st.ramp and "On" or "Off"), bx, y, function() st.ramp = not st.ramp end, {id="ramp"})
-  bx = K.button("View: "..viewName[st.view], bx, y, function() st.view = nextOf[st.view] save("view", st.view) end, {id="view"})
-  bx = K.button("More", bx, y, function() ui.from = "stage" go("options") end, {id="more"})
+  if ui.pitch then E.songs.pitchRow(x, y) else
+  bx = K.button("Notes: "..notesName[st.notes], bx, y, turnNotes, {id="notes"})
+  bx = K.button("Guide: "..guideName[st.guide], bx, y, turnGuide, {id="guide"})
+  bx = K.button("Auto speed: "..(st.ramp and "On" or "Off"), bx, y, function()
+    st.ramp = not st.ramp
+    E.say(st.ramp and "Build gets 5 BPM faster after every loop." or "The speed stays where you set it.")
+  end, {id="ramp"})
+  bx = K.button("Neck: "..(sheet and "Off" or "On"), bx, y, function() st.view = nextOf[st.view] save("view", st.view) end, {id="view"})
+  bx = E.songs.pitchButton(bx, y)
+  bx = K.button("Options", bx, y, function() ui.from = "stage" go("options") end, {id="more", sign="options"})
+  end
 
   -- the foot: neck, chord boxes, and why
   local now, after
@@ -361,7 +383,7 @@ local function stage(cur)
   local barText = bar >= 1 and "Bar "..min(bar, #sec.bars).." of "..#sec.bars or "Get ready"
   K.text(barText, K.w-16, wy+13, "quiet", nil, "right")
   local width = K.w-12-34-K.measure(barText)-24
-  if fresh then K.text(ui.status, 36, wy+13, "gold")
+  if fresh then K.wrap(ui.status, 36, K.measure(ui.status) > width and wy+6 or wy+13, width, "gold", 2)
   else
     local why = sec.why[max(1, min(bar, #sec.why))]
     K.wrap(why, 36, K.measure(why) > width and wy+6 or wy+13, width, "bone", 2)
@@ -396,11 +418,11 @@ local function result(cur)
     local list = M.workouts
     local after
     for _, o in ipairs(list) do if o.key == w.key then after = o.levels[w.level+1] end end
-    K.text(after and "Two clean passes. You are ready for level "..after.level.."." or "Two clean passes. You have finished "..world.name..".",
+    K.text(after and "Two clean runs. You are ready for level "..after.level.."." or "Two clean runs. You have finished "..world.name..".",
       cx, y+84, "quiet", nil, "center")
     if after then K.text(after.name, cx, y+104, world.color, nil, "center") end
-    row(after and {{"Next level", function() shut() start(after) end}, {"Map", function() shut() pointAt(after) go("map") end}, {"Stay here", shut}}
-      or {{"Map", function() shut() go("map") end}, {"Stay here", shut}})
+    row(after and {{"Next level", function() shut() start(after) end}, {"Levels", function() shut() pointAt(after) go("map") end}, {"Stay here", shut}}
+      or {{"Levels", function() shut() go("map") end}, {"Stay here", shut}})
     return
   end
   K.text("PIECE COMPLETE", cx, y+18, "gold", "big", "center")
@@ -411,11 +433,11 @@ local function result(cur)
     row({again, {"Done", shut}})
   elseif res.tempo >= w.target-0.5 then
     K.text("You played it at "..tempo.." BPM, the goal tempo.", cx, y+68, "bone", nil, "center")
-    K.text("Was that a clean pass? Be honest, it's your hands.", cx, y+90, "quiet", nil, "center")
-    row({{"Yes, clean", function() shut() E.cleanPass() end}, {"A few slips", shut}, again})
+    K.text("Did you play it clean? You are the judge.", cx, y+90, "quiet", nil, "center")
+    row({{"Yes, clean", function() shut() E.cleanPass() end}, {"Not quite", shut}, again})
   else
     K.text("You played it at "..tempo.." BPM. The goal is "..w.target..".", cx, y+68, "bone", nil, "center")
-    K.text("Clean passes count at the goal tempo.", cx, y+90, "quiet", nil, "center")
+    K.text("A clean run counts at the goal tempo.", cx, y+90, "quiet", nil, "center")
     row({{"Again, 5 faster", function() shut() E.setTempo(min(w.target, res.tempo+5)) E.play() end}, again, {"Done", shut}})
   end
 end
@@ -456,24 +478,27 @@ local function options()
   local pw = min(560, K.w-40)
   local x, y = floor((K.w-pw)/2), 44
   local rows = {
+    {"Your tuning", "The band goes up or down to match your guitar.", E.tuning.name(), E.tuning.open},
     {"Moving scenery", "Sparks, rain and the guitarist's nodding.", K.motion and "On" or "Off", function() K.motion = not K.motion save("motion", K.motion and "1" or "0") end},
     {"Scan lines", "Faint dark lines over the pictures. Never over the music.", K.lines and "On" or "Off", function() K.lines = not K.lines save("scanlines", K.lines and "1" or "0") end},
   }
-  if (cur.workout or cur.song) and cur.mine then
-    local input = r.GetMediaTrackInfo_Value(cur.mine, "I_RECINPUT")
-    local mon = r.GetMediaTrackInfo_Value(cur.mine, "I_RECMON") ~= 0
-    rows[#rows+1] = {"Guitar input", "The interface input your guitar uses here.", "Input "..fmt("%d", input+1),
-      function() r.SetMediaTrackInfo_Value(cur.mine, "I_RECINPUT", input == 0 and 1 or 0) end}
-    rows[#rows+1] = {"Hear guitar through REAPER", "Leave this off if you already hear the ToneX.", mon and "On" or "Off",
-      function() r.SetMediaTrackInfo_Value(cur.mine, "I_RECMON", mon and 0 or 1) end}
+  if (cur.workout or cur.song) and E.rec.track() then
+    local mine, mineName = E.rec.track()
+    if #mineName > 24 then mineName = mineName:sub(1, 22).."..." end
+    local input = r.GetMediaTrackInfo_Value(mine, "I_RECINPUT")
+    local mon = r.GetMediaTrackInfo_Value(mine, "I_RECMON") ~= 0
+    rows[#rows+1] = {"Guitar input", "Where your guitar is plugged in, for "..mineName..".", "Input "..fmt("%d", input+1),
+      function() r.SetMediaTrackInfo_Value(mine, "I_RECINPUT", input == 0 and 1 or 0) end}
+    rows[#rows+1] = {"Hear guitar through REAPER", "Keep this off if you already hear your guitar.", mon and "On" or "Off",
+      function() r.SetMediaTrackInfo_Value(mine, "I_RECMON", mon and 0 or 1) end}
     if cur.workout or E.songs.editable() then
-      rows[#rows+1] = {"Note editor", "Opens Guitar Tab View, to change notes by hand.", "Open", E.openEditor}
+      rows[#rows+1] = {"Note editor", "Opens Guitar Tab View, where you can change notes.", "Open", E.openEditor}
     end
     if cur.workout and cur.workout.key == "rhythm" and cur.workout.level == 8 then
-      rows[#rows+1] = {"Your rhythm take", "Send your recording of the piece to Lead 8, to solo over.", "Send my take", E.sendTake}
+      rows[#rows+1] = {"Your rhythm recording", "Use it as the backing in Lead level 8.", "Send to Lead 8", E.sendTake}
     end
     if cur.workout and cur.workout.takes then
-      rows[#rows+1] = {"Your rhythm take", "Play the solo over the take you sent from Rhythm 8.", "Use my take", E.useTake}
+      rows[#rows+1] = {"Your rhythm recording", "Play the solo over what you recorded in Rhythm level 8.", "Use it here", E.useTake}
     end
   end
   local h = 40
@@ -481,12 +506,14 @@ local function options()
   for i, o in ipairs(rows) do
     local ry = y+8+(i-1)*h
     K.text(o[1], x+16, ry+5, "bone") K.text(o[2], x+16, ry+20, "quiet")
-    K.button(o[3], x+pw-112, ry+8, o[4], {w=98, id="option"..i})
+    local bw = max(98, K.measure(o[3])+14)
+    K.button(o[3], x+pw-14-bw, ry+8, o[4], {w=bw, id="option"..i})
   end
-  if not cur.workout and not cur.song then K.text("Open a level or a song to see guitar input and the note editor here.", K.w/2, y+#rows*h+26, "quiet", nil, "center") end
+  if not cur.workout and not cur.song then K.text("Open a level or a song first to see its guitar and note settings here.", K.w/2, y+#rows*h+26, "quiet", nil, "center") end
   if not K.focus then K.focus = "option1" end
 end
 
+local helpPage = 1
 local function help()
   K.scene(0, 0, 0, K.w, K.h, 360, 0.55)
   back()
@@ -496,16 +523,25 @@ local function help()
   K.panel(x, y, pw, K.h-y-10, "gold")
   local lx, lw = x+16, pw-32
   local ty = y+12
-  for _, p in ipairs({
+  local list = {
     {"The levels", "Three worlds of eight levels, all open. Each level builds on the one before it."},
-    {"Recall, Learn, Build, Piece", "Recall goes back over the last level. Hide the notes to test yourself. Learn is slow, with a guide guitar. Build loops, drops the guide halfway and gets faster. The piece is the boss."},
-    {"Stars", "One for playing the piece to the end. One for each clean pass at the goal tempo. You decide what is clean: the game does not listen to your guitar."},
-    {"XP", "Finishing loops, getting faster, pieces and clean passes all earn XP and raise your rank."},
-    {"Songs", "Import a Guitar Pro file and play along: pick a part, loop a section, slow it down. Songs count as time played but earn no XP."},
+    {"Recall, Learn, Build, Piece", "The four sections of a level. Recall repeats the last level. Learn is slow, with a guide guitar. Build repeats and gets faster. The Piece puts it all together."},
+    {"Stars", "One for playing the Piece to the end, and one for each of two clean runs at the goal tempo. You are the judge: press Played it clean. The game can't hear you."},
+    {"XP", "Points for playing: loops, more speed, Pieces and clean runs. They raise your rank."},
+    {"Song library", "Import Guitar Pro files and play along. Pick your part, loop a section, slow it down. Songs earn no XP."},
     {"The music", "Written an octave higher than it sounds, as usual for guitar, in C minor with three flats. Square bracket: down-stroke. V: up-stroke. P.M.: palm mute."},
-    {"The neck", "Colored: play it now. White outline: next. Gold dots: every C. Gray dots: the other notes of this part."},
-    {"Keys", "Space play or stop, 1 to 4 pick a part, - and + tempo, N notes, G guide, V view, C clean pass, Esc back. Arrows and Enter work on every button."},
-  }) do
+    {"The neck", "Colored: play it now. White outline: next. Gold dots: every C. Gray dots: the other notes of this section."},
+    {"Record", "The band plays and your guitar is recorded, once through. Pick the track first, or leave it on My guitar."},
+    {"Pitch", "Moves the band up or down while it plays, for a guitar in another tuning. The frets stay the same. Set your tuning in Options."},
+    {"Keys", "Space: play or stop. 1 to 4: section. - and +: speed. [ and ]: pitch. N: notes. G: guide. V: neck. C: played it clean. Esc: back. Arrows and Enter work on every button."},
+  }
+  local first, last = 1, #list
+  if K.h < 520 then                                       -- a small window shows it in two halves
+    if helpPage == 1 then last = 6 else first = 7 end
+    K.button("Page "..(3-helpPage), K.w-84, 10, function() helpPage = 3-helpPage end, {w=74, id="helppage", sign=helpPage == 1 and "next" or "previous"})
+  end
+  for i = first, last do
+    local p = list[i]
     K.text(p[1], lx, ty, "gold")
     ty = K.wrap(p[2], lx, ty+14, lw, "bone")+6
   end
@@ -532,6 +568,7 @@ local function banner()                                    -- a new medal or ran
   end
 end
 
+local SONGS = {songs=true, import=true, song=true, songinfo=true, folders=true, imports=true, pick=true, change=true}   -- drawn by songs.lua
 local shown
 function X.draw()
   local cur = E.cur()
@@ -539,8 +576,8 @@ function X.draw()
   if ui.screen ~= shown then shown = ui.screen end
   local s = ui.screen
   if s == "title" then title() elseif s == "map" then map() elseif s == "trophies" then trophies()
-  elseif s == "options" then options() elseif s == "help" then help()
-  elseif s == "songs" or s == "import" or s == "song" or s == "songinfo" then E.songs.draw(s)
+  elseif s == "options" then options() elseif s == "record" then E.rec.draw() elseif s == "tuning" then E.tuning.draw() elseif s == "help" then help()
+  elseif SONGS[s] then E.songs.draw(s)
   else
     stage(cur)
     if st.result then result(cur) end
@@ -551,8 +588,15 @@ function X.draw()
   if s ~= "stage" and s ~= "song" then
     if ui.status and r.time_precise() < ui.untilTime then
       local w = K.measure(ui.status)+24
-      K.panel((K.w-w)/2, K.h-150, w, 26, "gold", 1)
-      K.text(ui.status, K.w/2, K.h-142, "gold", nil, "center")
+      if w <= K.w-20 then
+        local y = s == "options" and K.h-34 or K.h-150    -- below the rows, or above the map's card
+        K.panel((K.w-w)/2, y, w, 26, "gold", 1)
+        K.text(ui.status, K.w/2, y+8, "gold", nil, "center")
+      else
+        w = K.w-60
+        K.panel(30, K.h-158, w, 40, "gold", 1)
+        K.wrap(ui.status, 42, K.h-150, w-24, "gold", 2)
+      end
     end
   end
   banner()
@@ -567,11 +611,13 @@ end
 
 function X.key(ch)
   local s, cur = ui.screen, E.cur()
-  if s == "songs" or s == "import" or s == "song" or s == "songinfo" then E.songs.key(ch) return end
+  if SONGS[s] then E.songs.key(ch) return end
   if ch == 27 then
     if st.result and s == "stage" then st.result = nil
     elseif s == "stage" then if E.playing() then E.stop() end pointAt(cur.workout) go("map")
     elseif s == "options" then go(ui.from or "title")
+    elseif s == "record" then E.rec.close()
+    elseif s == "tuning" then E.tuning.close()
     elseif s ~= "title" then go("title") end
     return
   end
@@ -582,8 +628,10 @@ function X.key(ch)
   elseif c:match("[1-4]") and cur.workout.sections[tonumber(c)] then E.pickSection(tonumber(c))
   elseif c == "-" then E.setTempo(E.bpm()-5)
   elseif c == "+" or c == "=" then E.setTempo(E.bpm()+5)
-  elseif c == "n" then st.notes = nextOf[st.notes] E.selectView()
-  elseif c == "g" then st.guide = nextOf[st.guide]
+  elseif c == "[" then E.songs.pitchBy(-1)
+  elseif c == "]" then E.songs.pitchBy(1)
+  elseif c == "n" then turnNotes()
+  elseif c == "g" then turnGuide()
   elseif c == "v" then st.view = nextOf[st.view] save("view", st.view)
   elseif c == "c" then E.cleanPass() end
 end

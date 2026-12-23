@@ -21,7 +21,7 @@ tab.TakeIsMIDI=function() return true end
 tab.GetTakeName=function() return "take" end
 tab.GetMediaItemInfo_Value=function(i,k) if k=="D_POSITION" then return 0 elseif k=="D_LENGTH" then return i.b*60/CURP().bpm end return 0 end
 tab.MIDI_CountEvts=function(t) return true,#t.notes end
-tab.MIDI_GetNote=function(t,i) local n=t.notes[i+1] return true,false,false,n[1],n[2],0,n[3],n[4] end
+tab.MIDI_GetNote=function(t,i) local n=t.notes[i+1] return true,false,false,n[1],n[2],n[5] or 0,n[3],n[4] end
 tab.MIDI_GetAllEvts=function() return true,"" end
 tab.MIDI_GetScale=function() return false end
 tab.GetMediaItemTake_Track=function(t) for _,k in ipairs(CURP().tracks) do if k.items[1] and k.items[1].take==t then return k end end end

@@ -1,6 +1,6 @@
-# How Practice Coach works
+# How Reaper Guitar Practice works
 
-It is plain Lua run by REAPER (a ReaScript), with no build step. `Practice Coach.lua` opens a `gfx` window, redraws it
+It is plain Lua run by REAPER (a ReaScript), with no build step. `Reaper Guitar Practice.lua` opens a `gfx` window, redraws it
 every frame, and drives REAPER through `reaper.*`.
 
 ## Files
@@ -9,7 +9,7 @@ Everything the player needs is in `Reaper Practice/`.
 
 | File | Job |
 | --- | --- |
-| `Practice Coach.lua` | Builds a REAPER project per level, plays, records, sets loops and tempo, saves clean passes, runs the window |
+| `Reaper Guitar Practice.lua` | Builds a REAPER project per level, plays, records, sets loops and tempo, saves clean passes, runs the window |
 | `coach/levels.lua` | The level format: parses bars into notes, lays out sections, makes the drums, loads all levels, adds Recall |
 | `coach/level1.lua` | Level 1 of each workout |
 | `coach/rhythm.lua`, `dyads.lua`, `lead.lua` | Levels 2 to 8 of each workout |
@@ -18,23 +18,29 @@ Everything the player needs is in `Reaper Practice/`.
 | `coach/glyphs.png`, `glyphs.lua` | Music symbols cut from Bravura, and where each one sits |
 | `coach/symbols.png`, `symbols.lua` | More symbols, for imported songs. Made by `tools/art/symbols.py` |
 | `coach/screens.lua` | The game's screens: title, map, stage, trophies, options, help |
-| `coach/songs.lua` | Imported songs: their list, the import screen, the practice screen and its transport |
+| `Practice Coach.lua`, `coach/rename.lua` | The old name of the app: opens the new file, and renames a toolbar button from before |
+| `coach/record.lua` | Record and play: which track is armed, and the screen that asks |
+| `coach/tuning.lua` | The player's tuning: where it is kept, and the screen that sets it |
+| `coach/library.lua` | The library: its list of songs, search, copies, and importing whole folders |
+| `coach/import/describe.lua` | A song's name and description, from its folders, file name and music |
+| `coach/songs.lua` | Imported songs: the library screen, the import screen, the practice screen and its transport |
 | `coach/songpage.lua` | Staff and tab for one track of a song, in any key, meter and tuning |
 | `coach/import/container.lua` | Unpacks `.gp` and `.gpx` files |
 | `coach/import/gpif.lua`, `binary.lua` | Read Guitar Pro 6 to 8, and 3 to 5, into the same tables |
 | `coach/import/song.lua` | Writes out repeats, works out pitches, times, tempo map, sections and MIDI |
 | `coach/import/project.lua` | Lays the song out as a REAPER project |
+| `coach/import/bake.lua` | Fits a track's MIDI to Dexed or MT Power Drum Kit, and moves its pitch |
 | `coach/import/dexed.lua` | Dexed sounds, one for each kind of instrument |
+| `coach/signs.lua` | The small signs on buttons, as text you can edit |
 | `coach/pixel.lua` | Pixel art, pixel type, panels, buttons |
 | `coach/neck.lua` | Fretboard and chord boxes |
 | `coach/progress.lua` | XP, ranks, stars, medals, day streak |
 | `coach/worlds.lua` | World names and the one-line description of each level |
 | `coach/art/` | Pictures and fonts, made by `tools/art/` |
 | `coach/pc_guitar.jsfx`, `pc_bass.jsfx`, `pc_drums.jsfx` | The band's sounds |
-| `coach/pc_dexed.jsfx`, `pc_mtkit.jsfx` | Fit a song's MIDI to Dexed and to MT Power Drum Kit |
 | `coach/pc_song.jsfx` | The sounds of imported songs without those plugins, eight kinds in one file |
 | `coach/staff.lua` | Puts our engraving inside Guitar Tab View |
-| `Guitar Tab View/` | Third-party note editor, opened from More > Note editor. Its staff drawing is changed |
+| `Guitar Tab View/` | Third-party note editor, opened from Options > Note editor. Its staff drawing is changed |
 
 ## Writing a level
 
@@ -101,21 +107,53 @@ What the REAPER project holds:
 The sheet music is drawn from the copy of the Guitar Pro file next to the project, not from the MIDI. Edits to the MIDI change
 the sound, not the page.
 
-The player asked for Dexed on every instrument track and MT Power Drum Kit on the drums. The levels keep the built-in sounds.
+The player asked for Dexed on every instrument track and MT Power Drum Kit on the drums, in the levels as well.
 
-- Each track gets a small JSFX and then the plugin. The JSFX changes only what the plugin hears, so the MIDI item is the same
-  with either kind of sound, and `P.switch` can move an older song over by swapping effects.
-- `pc_dexed.jsfx` puts every note on its own channel, because Dexed bends all notes of a channel together, listens to all
-  channels at once, and only has a fixed bend range (24 half-steps) in MPE mode. It holds back program changes, which would
-  swap Dexed's sound, and makes palm-muted and dead notes short.
+- The plugin is the only effect on the track. The player asked for that. Up to version 2.5 a small JSFX in front of it changed the
+  notes on their way in. Now `bake.lua` makes the same changes in the MIDI itself, once per take, and marks the take
+  (`P_EXT:PRACTICE_FITTED_V1`). The result was compared with the old JSFX on 8,227 notes: the same notes, lengths and bends.
+- For Dexed it takes out program changes, which would swap Dexed's sound, and makes palm-muted and dead notes short. Dexed bends
+  all its notes together unless each held note has a channel of its own (MPE), and then has a fixed range of 24 half-steps. So
+  notes move to channels 2 to 16, but only in takes that have bends. Two held notes on one channel turn Dexed's MPE off for good.
+- The mark also holds the written length of the shortened notes, so Guitar Tab View still shows them right.
 - `dexed.lua` sets a sound through Dexed's parameters, by name. Dexed 1.0 and 1.1 spell some names differently: both are there.
   A track gets the sound for the program that plays most of its notes.
 - MT Power Drum Kit follows General MIDI except for the hi-hat pedal (65, while 44 is half open), and has no second ride or hand
-  percussion. `pc_mtkit.jsfx` moves those to the nearest piece. The map came from a third-party table, not from the maker.
+  percussion. `bake.lua` moves those to the nearest piece. The map came from a third-party table, not from the maker.
+- The levels bend by two half-steps, the songs by twelve. `P.levelTracks` in `project.lua` holds the levels' sounds, set as loud
+  as the built-in ones were.
+- `U.modernize` in `songs.lua` moves an older project over once, when it is open and stopped. It saves only if nothing else was
+  unsaved, after copying the file to `...rpp-before-synths`. The project ExtState `synths` marks it
+  as done: 1 is a project from 2.3 to 2.5 with the extra JSFX, which goes away the next time it is open (copy: `...rpp-before-one-effect`), 2 is current.
 - If REAPER doesn't list a plugin, its tracks fall back to `pc_song.jsfx` or `pc_drums.jsfx`, and the coach says so.
 
-A song's name and description are in `name and description.txt` in its folder. The folder and project file keep the name from
-the import.
+Names, descriptions and favorites are in `Projects/Songs/library.txt`, one line per song with tabs between the fields. A change
+is added at the end, so the last line for a folder counts. Versions 2.2 and 2.3 kept a `name and description.txt` in each song's
+folder, which is still read for songs the list doesn't have. The folder and project file keep the name from the import, because
+REAPER may have the project open.
+
+Genre and type are worked out when the Library needs them (`settle` in `library.lua`), not stored. A genre comes from the names of
+the folders the file was in (`D.style` in `describe.lua`), else from a description made on import, else it is the one most songs by
+the same artist have. The type comes from words in the name and folders (`D.kind`); a piece under 30 seconds is part of a song. Only
+what the player chose is saved, in `genres and types.txt`. It is a file of its own because versions before 2.9 skip lines of
+`library.txt` with more fields. `B.within` says which genres count as metal, rock or jazz.
+
+`tools/test/run.sh "Reaper Practice" big` times the Library with 6,000 made-up songs. Keep these in mind there: the list is searched
+only when something in the search changed, songs are inserted at their place instead of sorting again, and song folders are looked
+through at most every 30 seconds. While importing, a file with the same bytes as an earlier one isn't read as music, and a copy
+isn't built to describe it.
+
+Importing a folder works in small steps from the frame loop (`B.work` in `library.lua`) and waits while something plays.
+
+- `folders to import.txt` has a line for each import with its state. One without a state goes on by itself the first time the
+  Library is opened, so an import survives closing the window or a crash. A paused one waits for the player, under Import status.
+- `imported files.txt` holds every file that was looked at, so the same folder can be imported again for what is new. A file that
+  didn't come in has the reason in the last field, and gets another try with every import of its folder.
+- Files are looked for and brought in by turns. A file that fails is tried once more at the end of the import.
+- Nothing half goes in. The size of what was read has to match. `L.read` refuses files that were cut off, have a long run of
+  zeros, or fail their checksum. The copy is written as `.part`, read back, listed in `library.txt`, and only then gets its real name.
+- `D.print` in `describe.lua` makes a number from tunings, frets and note values. Files with the same number are the same music.
+- A song from a folder has only its Guitar Pro file. It has a project once it went through the import screen, on first opening.
 
 `installSounds` writes `pc_song.jsfx` out eight times, each with another default for `slider1`. The list is in `project.lua` and
 must match `kind_of` in the synth.
@@ -123,15 +161,41 @@ must match `kind_of` in the synth.
 `L.fit` compares the practice track with the player's guitar. If only the pitch differs, the import screen offers to move the
 whole song but the drums. Drop tunings keep their lowest string, and the screen says what to tune it to.
 
+The player's guitar is `L.guitar`, read from the ExtState `tuning` (six MIDI pitches, highest string first). C standard is the default.
+
+**Pitch** moves the band while it plays. The frets stay as they are, so it is for a guitar in another tuning, not for another key on
+the same guitar.
+
+- `F.move` in `bake.lua` rewrites the notes of every take but the drums, with the strings and tuning that Guitar Tab View reads. Each
+  take keeps how far it was moved in `P_EXT:PRACTICE_MOVED_V1`. REAPER's undo takes that along, and `U.pitchWatch` puts the page right.
+- A song's page is built again at the new pitch, so its key, notes and chord names are the real ones. `songshift` stays what the
+  song was built with. `songtuning` is the player's tuning when the pitch was last chosen.
+- A level's page stays written in C standard, as is usual for guitars tuned up or down, and says what it sounds in. The explanations
+  name notes and strings, so they stay right. Guitar Tab View shows the real pitch.
+- Levels follow the player's tuning by themselves, unless the player moved one (project ExtState `pitch` is then `own`). Songs that
+  were built before stay as they are, and the coach says so when one no longer fits.
+- Recordings don't move.
+
 Not carried over: lyrics, turns, mordents and rasgueados, effect settings and amp sounds, and the audio track of Guitar
 Pro 8 files. Drums and tracks without frets play, but have no sheet music. Only the upper staff of a two-staff track is drawn.
 
 Speed is REAPER's play rate, because a song can have many tempo markers. Playing songs adds to the time played, never to XP.
 
+## Words and signs on screen
+
+One word for one thing, in plain language:
+
+- **Level**: one of the 24. **Section**: Recall, Learn, Build, Piece, or a stretch of a song. **Part**: the instrument you play in a song.
+- **Guide**: the band plays your part too, in levels and songs alike. **Clean run**: played without slips. **Goal**: the tempo to reach.
+- **Pitch** moves the band. **Tuning** is how the player's guitar is tuned. **Import** is the only word for bringing songs in.
+
+A sign from `signs.lua` always means the same thing. Buttons that go somewhere or start something have one, with words beside it.
+Settings that switch on a click have words only, and most say what they did in the bar at the bottom.
+
 ## Saved data
 
 Player data lives in REAPER's ExtState, section `PracticeCoach`: `xp`, `clean_*`, `piece_*`, `medal_*`, `window`, `dock`,
-`view`, `last`, `take` and more. Projects carry `workout`, `level`, `version` and `clean` as project ExtState, and each track has a
+`view`, `last`, `take`, `takepitch`, `tuning` and more. Projects carry `workout`, `level`, `version` and `clean` as project ExtState, and each track has a
 `P_EXT:PracticeCoach` role. Songs carry `song`, `songfile`, `songshift` and `songpart` instead of `workout` and `level`. Renaming a key or a workout's `key` loses the player's progress.
 
 Finishing loops or pieces while testing in someone's REAPER adds XP to their real score.
@@ -150,13 +214,13 @@ Finishing loops or pieces while testing in someone's REAPER adds XP to their rea
 It also imports a small made-up song.
 `tools/test/run.sh` goes further: it clicks through every level, and any Guitar Pro files you give it, against a stand-in for
 REAPER, and can save pictures of the screens.
-Neither one is REAPER, so look at the change there too. Close and reopen Practice Coach to load new code.
+Neither one is REAPER, so look at the change there too. Close and reopen Reaper Guitar Practice to load new code.
 
 What has been seen in real REAPER so far: the title, the Foundry map, Rhythm 5 with playback, and parts of Rhythm 8 and
 Lead 2, 4, 7 and 8. Dyads 2 to 8, the results screen and trophies have not. Imported songs were
 tried with one song (Guitar Pro 6, one clean guitar, 11 bars): the file dialog, import, build, tracks, regions, tempo map, playback,
-section loop, speed-up, Stage and Sheet view and the Songs list work. Not seen there: a song with drums, bass or several parts,
+section loop, speed-up, Stage and Sheet view and the list of songs work. Not seen there: a song with drums, bass or several parts,
 dropping a file, original pitch, recording over a song, and opening a song that isn't already in a project tab. The rest was checked
 only in the stand-in: 190 Guitar Pro files. Nobody has judged the song sounds by ear. The Dexed sounds and bends were measured
-in the Linux builds of Dexed 1.0.1 and 1.1.1. Dexed, MT Power Drum Kit, the text fields and Switch synths have not been seen
-in REAPER.
+in the Linux builds of Dexed 1.0.1 and 1.1.1. Dexed, MT Power Drum Kit, the text fields and the move to the synths have not been
+seen in REAPER by Claude.

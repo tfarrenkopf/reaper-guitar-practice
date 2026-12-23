@@ -1,27 +1,27 @@
-PRACTICE COACH - 24 levels in three workouts
+REAPER GUITAR PRACTICE - 24 levels in three workouts
 
 SET UP (once)
 1. Keep this whole folder together, somewhere permanent such as Documents.
 2. In REAPER: Actions > Show action list > New action > Load ReaScript.
-   Pick "Practice Coach.lua" in this folder, then run it.
+   Pick "Reaper Guitar Practice.lua" in this folder, then run it.
    For a button: right-click an empty spot on the main toolbar > Customize
-   toolbar > Add, and choose Practice Coach. One click opens the window, the
+   toolbar > Add, and choose Reaper Guitar Practice. One click opens the window, the
    next closes it.
-3. Choose Pick a lesson. The first time you start a level, it builds a project
+3. Choose Pick a level. The first time you start a level, it builds a project
    for it and saves it in the Projects folder here. It also copies small
    sound files into REAPER's Effects/PracticeCoach folder.
 
 THE GAME
 - Three worlds: The Foundry (Rhythm), The Sunken Hall (Dyads and triads) and
   The Storm Spire (Lead). Every level is open from the start.
-- One star for playing the piece to the end, one for each clean pass at the
+- One star for playing the piece to the end, one for each clean run at the
   goal tempo. You judge what is clean. The game does not listen to your guitar.
-- Loops, faster tempos, pieces and clean passes earn XP, which raises your rank.
+- Loops, faster tempos, pieces and clean runs earn XP, which raises your rank.
   Trophies shows your medals, time played and days in a row.
-- Clean passes from earlier versions are kept.
-- Keys: Space play or stop, 1 to 4 pick a part, - and + tempo, N notes, G guide,
-  V view, C clean pass, Esc back. Arrows and Enter work on every button.
-- View: Stage shows the neck and chord boxes. Sheet gives the music more room.
+- Clean runs from earlier versions are kept.
+- Keys: Space play or stop, 1 to 4 pick a section, - and + tempo, N notes, G guide,
+  V neck, C played it clean, Esc back. Arrows and Enter work on every button.
+- Neck: On shows the fretboard and chord boxes. Off gives the music more room.
 
 READING THE MUSIC
 - Lines of two bars. A line you have already played turns over to show what
@@ -34,61 +34,87 @@ READING THE MUSIC
 - Slashes in place of notes: play from memory, rhythm only.
 
 YOUR GUITAR
-- These are under More. Guitar input: 1 or 2, matching the Focusrite socket the ToneX is in.
+- These are under Options. Guitar input: 1 or 2, matching the Focusrite socket the ToneX is in.
 - "Hear guitar through REAPER" starts Off, for people who use Direct Monitor on
   the Focusrite. If you can't hear yourself, turn one of them on, not both.
 
 PLAYING
 - Space starts and stops. Each section begins with four clicks.
-- Map goes back to the levels.
+- Levels goes back to the map of levels.
 - Recall (from level 2): the last level's riff again. Set Notes to Hidden to
   play it from memory.
 - Learn: slow loop with the guide guitar.
 - Build: the guide plays the part with you, then you play it alone. Tempo rises 5 BPM each
-  loop until the target.
+  loop until the goal, unless Auto speed is off.
 - Piece: a short tune with a beginning and an end, without the guide. Set Guide
   to On to hear it first.
-- Notes: All, Home only, Hidden. This is for playing from memory.
-- Clean pass: press it after a clean run at the target tempo. Two in a row and
+- Notes: All, C only, Hidden. This is for playing from memory.
+- Played it clean: press it after a clean run at the goal tempo. Two in a row and
   you are ready for the next level.
-- To record yourself, pick Piece and press Rec.
+- Is your guitar not in C standard? Set your tuning under Options. Imported
+  songs and the levels are then moved in pitch until their frets fit it.
+- Pitch moves the band up or down while it plays. The frets stay the same.
+  My tuning brings it back to fit your guitar. Keys: [ and ].
+- To record yourself, press Record. Your guitar goes on My guitar, or pick
+  another track. Start recording plays the band from the count-in, records that
+  track only, and stops at the end of the section.
 
 GUITAR PRO SONGS
-- Choose Songs > Import, or drop a file on the window. It takes .gp, .gpx, .gp5,
-  .gp4 and .gp3.
-- Name and Description are yours to change. Click one and type. Edit, in the
-  Songs list or next to an open song, changes them later.
+- Choose Song library > One song, or drop a file on the window. It takes .gp, .gpx,
+  .gp5, .gp4 and .gp3.
+- Song library > Whole folder: pick a folder, and every Guitar Pro file in it and in its
+  own folders comes in. Copies come in once, and your files stay as they are.
+  A song from a folder is built the first time you open it.
+- You can pause. Import status shows what is not finished: press Continue on
+  the one you want. It also lists files that did not come in, and why. Try again
+  gives them another go, for example once they are downloaded.
+- To search, start typing in the Library: a song, artist, genre, tuning, tempo.
+  Click a star to put a song under Favorites, at the top.
+- Genre and Type narrow the list. A type is Song, Part of a song, Riff, Lesson
+  or Exercise. Metal, Rock and Jazz include their kinds, such as Thrash metal.
+  "No genre" shows what is left to sort. Sort goes by name, artist or newest.
+- Wrong genre or type? Edit changes one song. To change many, search first, then
+  press Change ... songs. Undo is there right after. Your files stay as they are.
+- Page Up, Page Down, the mouse wheel and the bar at the side move through a long list.
+- Name, Description, Genre and Type are yours to change. Click one and type. Edit, in the
+  Library or next to an open song, changes them later.
 - Click the track you want to practice. If its frets fit your guitar at another
-  pitch, "My tuning" moves the whole band to C standard. "Original pitch"
+  pitch, "My tuning" moves the whole band to fit yours. "Original pitch"
   leaves the song where it was written.
-- Build it makes a REAPER project: one named track per instrument, on its own
+- Add and open makes a REAPER project: one named track per instrument, on its own
   MIDI channel, with a sound, the tempo map and a region for each section. It
-  stays in the Songs list. Importing the same file again opens the same project.
-- < and > step through the sections. Click the name for the whole song.
-- -5 and +5 change the speed in percent. With Speed up on, each loop adds 5
+  stays in the Library. Importing the same file again opens the same project.
+- The arrows step through the sections. Click the name for the whole song.
+- -5 and +5 change the speed in percent. With Auto speed on, each loop adds 5
   percent until full speed.
-- Part changes the track on the page. Part's sound turns that track off, so you
-  can play it yourself.
+- Your part changes the track on the page. Guide: Off turns that track off, so
+  you play it yourself.
 - Keys: Space play or stop, 1 to 9 pick a section, 0 whole song, < and > step,
-  - and + speed, L loop, P part, M its sound, N notes, V view, Esc back.
-- Instruments play through Dexed and drums through MT Power Drum Kit, if you
-  have them. If not, small built-in sounds play. For a song built without them,
-  open it and choose Edit, then Switch synths. Save the project afterwards.
+  - and + speed, L loop, P part, G guide, N notes, V neck, Esc back.
+- The levels and songs play through Dexed, with MT Power Drum Kit on the drums,
+  if you have them. If not, small built-in sounds play. A project made before
+  moves over by itself when you open it, and keeps your notes and recordings.
+  The old project file stays next to it, with "-before-synths" or
+  "-before-one-effect" in its name.
 - Dexed keeps one sound per track. Pick another in its window in REAPER.
-- To use your own amp or synth plugins, swap Dexed or the kit on that track, and
-  remove the "Practice Coach to ..." effect in front of it.
+- To use your own amp or synth plugins, swap Dexed or the kit on that track.
 - The count-in takes one bar, so REAPER's own bar numbers are one ahead.
 
+METAL DRUMS
+- Metal drums on the title screen opens the Metal Drum Browser: intros, grooves, fills
+  and endings to drag onto a REAPER track. It is a script of its own, in REAPER's Scripts
+  folder. The same button closes it.
+
 YOUR OWN SONG
-- In Rhythm level 8, pick Piece and press Rec. When it ends, open More and press
-  "Send my take".
-- In Lead level 8, open More and press "Use my take". Your recording replaces the
+- In Rhythm level 8, pick Piece and press Record. When it ends, open Options and
+  press "Send to Lead 8".
+- In Lead level 8, open Options and press "Use it here". Your recording replaces the
   backing guitar in the piece.
 
 Guitar Tab View is by SPRILL22, MIT licence. Its staff drawing was changed here.
 https://github.com/sprill22/reaper-guitar-tab-view
 
-Guitar Tab View opens from More > Note editor.
+Guitar Tab View opens from Options > Note editor.
 
 Music symbols are from Bravura by Steinberg, SIL Open Font License.
 Pixel fonts: Press Start 2P, Jersey 10 and Metal Mania, SIL Open Font License.

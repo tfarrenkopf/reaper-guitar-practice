@@ -1,4 +1,4 @@
--- Shared rules for the Practice Coach levels.
+-- Shared rules for the Reaper Guitar Practice levels.
 -- A bar is a string of tokens that split the bar evenly:
 --   X:NAME  play a shape and let it ring      x  palm-muted chug on the open low C
 --   6/3     string 6, fret 3                  .  keep ringing      -  silence

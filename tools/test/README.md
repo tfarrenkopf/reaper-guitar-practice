@@ -1,4 +1,4 @@
-# Test tools for Practice Coach
+# Test tools for Reaper Guitar Practice
 
 These run the coach outside REAPER, against a stand-in for its script functions. Passing here does not prove that it works in REAPER.
 
@@ -11,6 +11,14 @@ From the top of the repo, run `tools/test/run.sh "Reaper Practice" COMMAND`. For
 | `all` | `run_all_levels.lua` | Clicks through all 24 levels and plays each part. Ends with `ALL OK 24`. Takes about 3 minutes. Also try 660x430, 1080x720 and 3440x1360. |
 | `tabview` | `check_tabview.lua` | Opens each level's guide in the bundled Guitar Tab View. Look for `fallbacks 0`. |
 | `shots` | `shots.lua`, `render.py` | Saves pictures of the screens as PNG files. |
+| `switch` | `run_switch.lua` | Builds every level without the plugins, then reopens it with them: tracks move over once, and other effects, recordings and unsaved work are left alone. |
+| `library FOLDER` | `run_library.lua`, `render.py` | Picks and imports a whole folder of Guitar Pro files, pauses and continues, imports it again, tries broken files, picks a favorite, searches, and opens a song. Ends with `ALL OK` and the number of songs. |
+| `record` | `run_record.lua`, `render.py` | Records on My guitar, on a track of the player's own and on a new one, and checks which tracks are armed. Set `PC_SONG` to a Guitar Pro file to try a song too. |
+| `screens [FILE]` | `run_screens.lua`, `render.py` | Takes a picture of every screen, and checks on each that no button is cut off, covered or too small for its words. Run it with `WW=640 HH=420` too. |
+| `pitch [FILE]` | `run_pitch.lua`, `render.py` | Sets the tuning, moves levels and a song up and down while they play, and compares every note, string and chord name |
+| `rename` | `run_rename.lua` | Opens the app by its old name and checks the toolbar button. |
+| `big [COUNT]` | `run_big.lua` | Times the Library with 6,000 made-up songs, or COUNT, and tries genres, types, sorting, changing many songs and undo. |
+| `crash FOLDER` | `run_crash.lua` | Imports a small folder again and again, with a crash at every write, and checks the library after each restart. |
 | `songs FILE...` | `run_songs.lua`, `render.py` | Imports each Guitar Pro file, builds it, plays it, and saves pictures of the import and practice screens. It also types a name and description and switches between the built-in sounds and the plugins. Ends with `ALL OK` and the number of songs. |
 | `zip` | `run.sh` | Writes `Reaper Practice.zip` to the current folder. |
 

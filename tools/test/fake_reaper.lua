@@ -126,12 +126,14 @@ api.GetPlayPositionEx=function(p) return tl(p,p.pos) end
 api.AddProjectMarker2=function(p,_,a,b,n) p.regions[#p.regions+1]={api.TimeMap2_timeToQN(p,a),api.TimeMap2_timeToQN(p,b),n} end
 api.GetSet_LoopTimeRange2=function(p,set,_,a,b) if set then p.loop={api.TimeMap2_timeToQN(p,a),api.TimeMap2_timeToQN(p,b)} end end
 local function ls(d,ty) local o={} local h=io.popen('find "'..d..'" -mindepth 1 -maxdepth 1 -type '..ty..' -printf "%f\\n" 2>/dev/null | sort') for l in h:lines() do o[#o+1]=l end h:close() return o end
-api.EnumerateSubdirectories=function(d,i) if i<0 then return end return ls(d,"d")[i+1] end
-api.EnumerateFiles=function(d,i) if i<0 then return end return ls(d,"f")[i+1] end
+local listed={}                                           -- REAPER remembers a folder until it is asked for item -1
+local function item(d,ty,i) if i<0 then listed[ty..d]=nil return end listed[ty..d]=listed[ty..d] or ls(d,ty) return listed[ty..d][i+1] end
+api.EnumerateSubdirectories=function(d,i) return item(d,"d",i) end
+api.EnumerateFiles=function(d,i) return item(d,"f",i) end
 api.Main_SaveProjectEx=function(p,f) p.name=f local h=assert(io.open(f,"w")) h:write("x") h:close() end
 api.Main_openProject=function(f) curp.name=f:gsub("^noprompt:","") for _,q in ipairs(SAVED or {}) do if q.name==curp.name then for k,v in pairs(q) do curp[k]=v end end end end
 api.GetMediaItemInfo_Value=function(i,k) return i.v[k] end
-DROP=nil function g.getdropfile(i) if i==-1 then DROP=nil return 0 end if DROP then return 1,DROP end return 0 end
+DROP=nil function g.getdropfile(i) if i==-1 then DROP=nil return 0 end if DROP and i==0 then return 1,DROP end return 0 end
 -- Dexed and MT Power Drum Kit, with the parameter names of Dexed 1.0. NOSYNTHS takes them away.
 NOSYNTHS=os.getenv("NOSYNTHS")=="1"
 local synths={"VSTi: Dexed (Digital Suburban)","VST3i: Dexed (Digital Suburban)","VST3i: MT-PowerDrumKit (MANDA AUDIO) (16 out)"}
@@ -146,18 +148,59 @@ api.TrackFX_AddByName=function(t,n) if n:match("^VST") then for _,s in ipairs(sy
 api.TrackFX_GetCount=function(t) return #t.fx end
 api.TrackFX_GetFXName=function(t,i) return true,t.fx[i+1].n end
 api.TrackFX_Delete=function(t,i) assert(table.remove(t.fx,i+1)) return true end
+api.TrackFX_CopyToTrack=function(t,a,u,b,move) assert(t==u and move) table.insert(t.fx,b+1,table.remove(t.fx,a+1)) end
+api.IsProjectDirty=function(p) return p.dirty and 1 or 0 end
+api.Main_SaveProject=function(p) assert(p.name~="") SAVES=(SAVES or 0)+1 end
 api.TrackFX_GetNumParams=function(t,i) return t.fx[i+1].n:match("Dexed") and #dx or 0 end
 api.TrackFX_GetParamName=function(t,f,i) return true,dx[i+1] end
 api.TrackFX_SetParamNormalized=function(t,f,i,v) assert(v>=0 and v<=1,dx[i+1]) t.fx[f+1].set[dx[i+1]]=v return true end
 api.GetSetProjectNotes=function(p,set,v) if set then p.notes=v end return p.notes or "" end
 api.Undo_BeginBlock2=function() end api.Undo_EndBlock2=function() end
 PROJS=projs
-realdo(SRC.."/Practice Coach.lua")
+local changes=0 api.GetProjectStateChangeCount=function() changes=changes+1 return changes end
+-- MIDI as REAPER packs it: ticks since the last event, a flag, the message. The last event marks the end of the item.
+api.CountTakes=function(i) return i.take and 1 or 0 end api.GetTake=function(i) return i.take end
+api.GetItemStateChunk=function() return true,"" end
+api.MIDI_GetProjTimeFromPPQPos=function(t,p) return api.TimeMap2_QNToTime(curp,p/960) end
+api.MIDI_GetPPQPosFromProjTime=function(t,x) return api.TimeMap2_timeToQN(curp,x)*960 end
+api.MIDI_GetAllEvts=function(t)
+  local e={} local function add(a,o,...) e[#e+1]={a,o,#e,string.char(...)} end
+  for _,c in ipairs(t.cc or {}) do if c[2]==0xC0 then add(c[1],2,c[2]|c[3],c[4]) else add(c[1],2,c[2]|c[3],c[4],c[5]) end end
+  for _,x in ipairs(t.txt or {}) do e[#e+1]={x[1],2,#e,"\xFF"..string.char(x[2])..x[3]} end
+  local last=0 for _,n in ipairs(t.notes) do add(n[1],3,0x90|(n[5] or 0),n[3],n[4]) add(n[2],1,0x80|(n[5] or 0),n[3],0) last=math.max(last,n[2]) end
+  table.sort(e,function(x,y) if x[1]~=y[1] then return x[1]<y[1] end if x[2]~=y[2] then return x[2]<y[2] end return x[3]<y[3] end)
+  local out,at={},0 for i,x in ipairs(e) do out[i]=string.pack("<i4Bs4",x[1]-at,0,x[4]) at=x[1] end
+  out[#out+1]=string.pack("<i4Bs4",math.max(0,last-at),0,"\xB0\x7B\0") return true,table.concat(out) end
+api.MIDI_SetAllEvts=function(t,d)
+  local at,tick,on=1,0,{} t.notes,t.cc,t.txt={},{},{}
+  while at<=#d do local o,f,m,n=string.unpack("<i4Bs4",d,at) assert(o>=0,"events out of order") tick,at=tick+o,n
+    local a,b,c=m:byte(1,3) local k,ch=a&0xF0,a&15
+    if at>#d then assert(m=="\xB0\x7B\0","the end mark moved")
+    elseif k==0x90 then assert(not on[ch*128+b],"a note starts twice") local x={tick,nil,b,c,ch} on[ch*128+b]=x t.notes[#t.notes+1]=x
+    elseif k==0x80 then local x=assert(on[ch*128+b],"a note ends twice") assert(tick>x[1]) x[2]=tick on[ch*128+b]=nil
+    elseif a==0xFF then t.txt[#t.txt+1]={tick,b,m:sub(3)} else t.cc[#t.cc+1]={tick,k,ch,b,c or 0} end end
+  assert(not next(on),"a note never ends") return true end
+-- Recording is command 1013 here, and adds nothing to the tracks.
+local command=api.Main_OnCommand
+api.Main_OnCommand=function(c) command(c) if c==1013 then curp.play,curp.rec,curp.pos=true,true,curp.cursor end end
+api.GetPlayStateEx=function(p) if not p.play then p.rec=nil end return p.play and (p.rec and 5 or 1) or 0 end
+local info=api.GetSetMediaTrackInfo_String
+api.GetSetMediaTrackInfo_String=function(t,k,v,set) if k=="GUID" then return true,(tostring(t):gsub("table: ","")) end return info(t,k,v,set) end
+realdo(SRC.."/"..(OLD and "Practice Coach.lua" or "Reaper Guitar Practice.lua"))
 EXIT=function() ex() end
 
+-- On every picture: all buttons lie inside the window, none covers another, and their words fit.
 local labels={}
+function layout(file)
+ local n=file:match("sh_(.*)%.txt") or file
+ for i,b in ipairs(K.buttons) do
+  assert(b.x>=-0.5 and b.y>=-0.5 and b.x+b.w<=K.w+.5 and b.y+b.h<=K.h+.5,n..": off screen "..b.id.." "..b.x.."+"..b.w.." of "..K.w)
+  for j=i+1,#K.buttons do local c=K.buttons[j] assert(b.x+b.w<=c.x or c.x+c.w<=b.x or b.y+b.h<=c.y or c.y+c.h<=b.y,n..": "..b.id.." covers "..c.id) end end
+end
+local button=K.button
+K.button=function(l,x,y,go,o) if LAYOUT and o and o.w then local need=K.measure(l)+(o.sign and (l=="" and 10 or 14) or 0) assert(need+4<=o.w,"words too long for "..(o.id or l)..": "..l.." "..need.." in "..o.w) end return button(l,x,y,go,o) end
 local function step(dtq,file) clock=clock+0.03 if curp.play and dtq then curp.pos=curp.pos+dtq if curp.rep==1 and curp.pos>=curp.loop[2] and curp.pos-dtq<curp.loop[2] then curp.pos=curp.loop[1]+curp.pos-curp.loop[2] end end
- if file then out=io.open(file,"w") end fr() if out then out:close() out=nil end end
+ if file then out=io.open(file,"w") LAYOUT=file end fr() if out then out:close() out=nil LAYOUT=nil layout(file) end end
 local U=function() return K.u end
 function press(id) step()
  for _,b in ipairs(K.buttons) do if b.id==id then

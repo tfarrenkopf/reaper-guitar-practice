@@ -3,6 +3,7 @@
 return function(here)
 local dir = here.."art"..package.config:sub(1,1)
 local A = dofile(dir.."art.lua")
+local signs = dofile(here.."signs.lua")
 local K = {u=1, w=640, h=420, t=0, buttons={}, rgb=A.rgb, focus=nil, keys=false, motion=true, lines=true}
 local IMG = {bg0=12, bg1=13, bg2=14, bg3=15, actors=16, icons=17, big=18, body=19}
 local FILE = {actors="actors.png", icons="icons.png", big="font_big.png", body="font_body.png"}
@@ -182,11 +183,19 @@ function K.meter(x, y, w, h, part, color, notches)
   for i = 1, (notches or 1)-1 do K.rect(x+floor(w*i/notches), y+1, 1, h-2, {8,8,16}) end
 end
 
--- o: w, on (lit), color, id, off (greyed out), big (tall), flat (text only)
+-- A sign from signs.lua, ten wide and ten high.
+function K.sign(name, x, y, color, flat)
+  x, y = floor(x+0.5), floor(y+0.5)
+  if not flat then for _, q in ipairs(signs[name]) do K.rect(x+q[1]+1, y+q[2]+1, q[3], 1, "dark") end end
+  for _, q in ipairs(signs[name]) do K.rect(x+q[1], y+q[2], q[3], 1, color) end
+end
+
+-- o: w, sign (its picture, before the words), on (lit), color, id, off (greyed out), big (tall), flat (text only)
 function K.button(label, x, y, go, o)
   o = o or {}
   local h = o.h or 19
-  local w = o.w or K.measure(label)+14
+  local lead = o.sign and (label == "" and 10 or 14) or 0  -- what the sign takes
+  local w = o.w or K.measure(label)+lead+14
   local id = o.id or label
   local over = K.mx >= x and K.mx < x+w and K.my >= y and K.my < y+h
   local lit = not o.off and (over or K.keys and K.focus == id)
@@ -207,7 +216,8 @@ function K.button(label, x, y, go, o)
     end
   end
   local tc = o.off and "dim" or o.on and "dark" or o.flat and (lit and "gold" or "bone") or "bone"
-  K.text(label, o.flat and x or x+w/2, y+floor((h-10)/2), tc, o.font, not o.flat and "center" or nil, o.on)
+  if o.sign then K.sign(o.sign, x+(w-lead-K.measure(label))/2, y+floor((h-10)/2), tc, o.on) end
+  K.text(label, o.flat and x or x+(w+lead)/2, y+floor((h-10)/2), tc, o.font, not o.flat and "center" or nil, o.on)
   if not o.off then K.buttons[#K.buttons+1] = {x=x, y=y, w=w, h=h, go=go, id=id, twice=o.twice} end
   return x+w+4, lit, w
 end

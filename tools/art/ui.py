@@ -72,7 +72,7 @@ def medal(g,pal):
             if c=='#': a[8+y,8+x]=(*hi.astype(int),255)
     return a
 for g in G: add('b_'+g,medal(g,'gold'));add('b_'+g+'_off',medal(g,'off'))
-add('logo1',logo('Practice','metalmania/MetalMania-Regular.ttf',84,''));add('logo2',logo('Coach','metalmania/MetalMania-Regular.ttf',84,''))
+for i,t in enumerate(('Reaper','Guitar','Practice')): add(f'logo{i+1}',logo(t,'metalmania/MetalMania-Regular.ttf',64,''))
 # hero face for the talk box, cropped from the idle frame, larger
 # pack
 Wd=512;x=y=rowh=0;pos={};items=sorted(icons.items(),key=lambda k:-k[1].shape[0]);cv=np.zeros((1024,Wd,4),np.uint8)

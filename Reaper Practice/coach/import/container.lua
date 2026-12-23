@@ -4,6 +4,11 @@ local C = {}
 local byte, char, unpack, concat = string.byte, string.char, string.unpack, table.concat
 local LIMIT = 64*1024*1024                                -- no real score comes near this
 
+local function text(out, n)
+  local parts = {}
+  for i = 1, n, 4096 do parts[#parts+1] = char(table.unpack(out, i, math.min(n, i+4095))) end
+  return concat(parts)
+end
 -- Collects bytes and lets a copy reach back into what was already written.
 local function sink()
   local out, n = {}, 0
@@ -13,12 +18,7 @@ local function sink()
     if back < 1 or back > n then error("damaged data") end
     for _ = 1, count do o.put(out[n+1-back]) end
   end
-  function o.size() return n end
-  function o.text()
-    local parts = {}
-    for i = 1, n, 4096 do parts[#parts+1] = char(table.unpack(out, i, math.min(n, i+4095))) end
-    return concat(parts)
-  end
+  function o.text() return text(out, n) end
   return o
 end
 
@@ -125,6 +125,20 @@ function C.inflate(data)
   return out.text()
 end
 
+local crcs = {}
+for i = 0, 255 do
+  local c = i
+  for _ = 1, 8 do c = c&1 == 1 and 0xEDB88320~c>>1 or c>>1 end
+  crcs[i] = c
+end
+local function crc(s)
+  local c = 0xFFFFFFFF
+  for i = 1, #s, 4096 do
+    for _, b in ipairs({byte(s, i, i+4095)}) do c = crcs[(c~b)&255]~c>>8 end
+  end
+  return c~0xFFFFFFFF
+end
+
 local function unzip(data, wanted)
   local tail = math.max(1, #data-65600)
   local at
@@ -147,8 +161,10 @@ local function unzip(data, wanted)
     if name:lower():gsub("\\", "/"):match(wanted) then
       local n, e = unpack("<I2I2", data, start+26)
       local body = data:sub(start+30+n+e, start+29+n+e+packed)
-      if method == 0 then return body elseif method == 8 then return C.inflate(body) end
-      error("a kind of zip this can't open")
+      if method ~= 0 and method ~= 8 then error("a kind of zip this can't open") end
+      if method == 8 then body = C.inflate(body) end
+      if crc(body) ~= unpack("<I4", data, p+16) then error("damaged data") end
+      return body
     end
     p = p+46+nameLen+extra+comment
   end
@@ -156,41 +172,57 @@ end
 
 ---------------------------------------------------------------- Guitar Pro 6
 
+local mirror = {}                                         -- a byte with its bits in the other order
+for i = 0, 255 do
+  local v = 0
+  for k = 0, 7 do v = v|(i>>k&1)<<(7-k) end
+  mirror[i] = v
+end
 local function unpackBCFZ(data)
   local want = unpack("<I4", data, 5)
   if want > LIMIT then error("too large") end
-  local at, bit, now = 9, 0, 0                            -- bits come highest first
-  local total = #data
-  local out = sink()
-  local ended = false
-  local function one()
-    if bit == 0 then
-      if at > total then ended = true return 0 end
-      now, at, bit = byte(data, at), at+1, 8
+  local at, total = 9, #data
+  local hold, have = 0, 0                                 -- bits come highest first. have counts those not used yet
+  local spare = 0                                         -- made-up bits after the end of the data
+  local out, n = {}, 0
+  while n < want do
+    while have < 49 do                                    -- the longest step takes 35
+      local b = byte(data, at)
+      if not b then b, spare = 0, spare+8 end
+      hold, have, at = hold<<8|b, have+8, at+1
     end
-    bit = bit-1
-    return now>>bit&1
-  end
-  local function high(n) local v = 0 for _ = 1, n do v = v<<1|one() end return v end
-  local function low(n) local v = 0 for i = 0, n-1 do v = v|one()<<i end return v end
-  while out.size() < want and not ended do
-    if one() == 1 then
-      local n = high(4)
-      local back, count = low(n), low(n)
-      if ended then break end
-      out.copy(back, math.min(back, count))
+    if hold>>(have-1)&1 == 1 then                         -- a copy of what came before
+      local bits = hold>>(have-5)&15
+      have = have-5-bits
+      local back = hold>>have&((1<<bits)-1)
+      have = have-bits
+      local count = hold>>have&((1<<bits)-1)
+      if have < spare then break end
+      -- both numbers are stored lowest bit first
+      back = (mirror[back&255]<<8|mirror[back>>8])>>(16-bits)
+      count = (mirror[count&255]<<8|mirror[count>>8])>>(16-bits)
+      if back < 1 or back > n then error("damaged data") end
+      if count > back then count = back end
+      table.move(out, n-back+1, n-back+count, n+1)
+      n = n+count
     else
-      for _ = 1, low(2) do
-        local b = high(8)
-        if ended then break end
-        out.put(b)
+      have = have-3
+      local two = hold>>have&3
+      for _ = 1, two>>1|(two&1)<<1 do
+        have = have-8
+        if have < spare then break end
+        n = n+1
+        out[n] = hold>>have&255
       end
     end
+    if have < spare then break end
   end
-  return out.text()
+  if n < want-8 then error("the file ends too early") end -- some files count a byte or two more
+  return text(out, n)
 end
 
--- The unpacked container is a small disk with sectors of 4096 bytes. Entries of kind 2 are files.
+-- The unpacked container is a small disk with sectors of 4096 bytes. Sectors of kind 2 are files:
+-- name, size and a list of the sectors with the data. A long list goes on in a sector of kind 3.
 local function fromBCFS(disk, wanted)
   local SECTOR = 4096
   local base = 5                                          -- offsets count from after the "BCFS"
@@ -201,14 +233,23 @@ local function fromBCFS(disk, wanted)
       local name = disk:sub(p+4, p+130):match("^[^%z]*")
       if name:lower():match(wanted) then
         local size = unpack("<I4", disk, p+140)
-        local parts, i = {}, 0
-        while p+151+4*i <= #disk do
-          local s = unpack("<I4", disk, p+148+4*i)
-          if s == 0 then break end
-          parts[#parts+1] = disk:sub(base+s*SECTOR, base+s*SECTOR+SECTOR-1)
-          i = i+1
+        local parts, more, seen = {}, unpack("<I4", disk, p+144), {}
+        local at, stop = p+148, p+SECTOR
+        while at+3 <= #disk do
+          local s = at < stop and unpack("<I4", disk, at) or 0
+          if s > 0 then
+            parts[#parts+1] = disk:sub(base+s*SECTOR, base+s*SECTOR+SECTOR-1)
+            at = at+4
+          else
+            if more == 0 or seen[more] or base+more*SECTOR+7 > #disk then break end
+            seen[more] = true
+            at, stop = base+more*SECTOR+8, base+(more+1)*SECTOR
+            more = unpack("<I4", disk, at-4)
+          end
         end
-        return concat(parts):sub(1, size)
+        local whole = concat(parts)
+        if #whole < size then error("the file ends too early") end
+        return whole:sub(1, size)
       end
     end
   end
