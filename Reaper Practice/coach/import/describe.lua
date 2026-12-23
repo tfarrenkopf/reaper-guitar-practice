@@ -277,5 +277,36 @@ function D.print(raw)
   return fmt("%x", h)
 end
 
+-- The different bars of a song, as a set of numbers, and how many there are. Which track a bar is on, repeats and
+-- empty bars don't matter, the notes, their lengths and the tuning do.
+function D.bars(raw)
+  local set, n = {}, 0
+  for _, t in ipairs(raw.tracks) do
+    local start = t.drums and 7 or 3
+    for _, p in ipairs(t.tuning or {}) do start = (start*1000003+p+(t.capo or 0))&0x7FFFFFFFFFFF end
+    for _, bar in ipairs(t.bars) do
+      for _, voice in ipairs(bar.voices or {}) do
+        local h, notes = start, false
+        for _, beat in ipairs(voice) do
+          local sum = 0
+          for _, note in ipairs(beat.notes) do
+            if not note.tie then sum = sum+(note.string and not t.drums and note.string*100+(note.fret or 0)+1 or note.pitch or 1)*(note.dead and 3 or 1) end
+          end
+          if sum > 0 then h, notes = ((h*1000003+sum)*31+(beat.value or 0))&0x7FFFFFFFFFFF, true end
+        end
+        if notes and not set[h] then set[h] = true n = n+1 end
+      end
+    end
+  end
+  return set, n
+end
+-- Whether two songs are the same tab but for a few bars: nine in ten bars are the same, counted from both sides.
+function D.alike(a, na, b, nb)
+  if na == 0 or nb == 0 or 2*math.min(na, nb) < 0.9*(na+nb) then return false end
+  local same = 0
+  for h in pairs(a) do if b[h] then same = same+1 end end
+  return 2*same >= 0.9*(na+nb)
+end
+
 return D
 end

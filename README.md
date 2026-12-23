@@ -72,6 +72,9 @@ REAPER project is built the first time you open it.
 An import can be paused. **Import status** lists what is not finished, to continue with any of them, and the files that did not come
 in, with the reason. A damaged or half-downloaded file never becomes a song. It can be tried again.
 
+After an import, tabs that are nearly the same as another one (nine in ten bars) are taken out of the list. The fuller one stays, and
+so does every song you starred, edited, opened or put on the practice board. **Import status** lists them and can put them back.
+
 The Library is made for thousands of songs. It has a search, a star on every song (those are listed first, under Favorites), and
 buttons that narrow the list by **Genre** and **Type**: song, part of a song, riff, lesson or exercise. Both come from the names of
 the folders and files. **Edit** corrects one song, **Change ... songs** corrects everything that was found, and can be undone.
