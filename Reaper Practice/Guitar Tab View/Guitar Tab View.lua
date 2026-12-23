@@ -646,6 +646,17 @@ local function refresh(force)
   s.coach = role ~= nil and role ~= ""
   -- Practice Coach takes are in C minor. Fixed here so projects built earlier read right too.
   if s.coach and #s.keySignatures == 0 and not s.scaleSignature then s.scaleSignature = -3 end
+  -- Palm mutes and dead notes that were made short for the synth are read at their written length.
+  local _, fitted = r.GetSetMediaItemTakeInfo_String(take,"P_EXT:PRACTICE_FITTED_V1","",false)
+  if fitted ~= "" then
+    local written = {}
+    for a, b, long in fitted:gmatch("(%d+):(%d+)=(%d+)") do written[a..":"..b] = tonumber(long) end
+    for _, n in ipairs(s.notes) do
+      local long = written[string.format("%.0f:%.0f",n.a,n.b)]
+      n.mute = long ~= nil
+      if long then n.sounds, n.finish = n.finish, r.MIDI_GetProjQNFromPPQPos(take,long) end
+    end
+  end
   finger(s.notes, s.tuning, s.assignments)
   s.chords = collectChords(s.notes,s.tuning)
   s.hasUnplaced = false
@@ -838,7 +849,7 @@ local function enterFret()
     message("Enter a fret from 0 to 24.") s.buffer = "" return
   end
   local n = selected()
-  local duration = n and n.finish - n.start or lengths[s.length][2]
+  local duration = n and (n.sounds or n.finish) - n.start or lengths[s.length][2]
   changeNote(n, s.string, s.tuning[s.string]+fret, n and n.start or s.cursor,
              duration, n and "Change fret" or "Insert note")
 end
@@ -1984,7 +1995,7 @@ local function drawEngraved(l, viewEnd)
   local seen = {}
   visibleNotes(viewEnd,function(n,start,finish,rep)
     seen[#seen+1] = {start=start,finish=finish,n=n,rep=rep,quiet=n.muted,
-      mute=s.coach and (n.velocity or 127) <= 64,picked=s.noteId == n.id and s.repeatNumber == rep}
+      mute=n.mute or n.mute == nil and s.coach and (n.velocity or 127) <= 64,picked=s.noteId == n.id and s.repeatNumber == rep}
   end)
   local before
   if first.a > s.first+epsilon then
@@ -2565,7 +2576,7 @@ local function handleKey(code, cap)
     local lane = (n.lane or s.string) + dy
     if lane < 1 or lane > 6 then return end
     local start = advanceGrid(n.start,dx)
-    local duration = n.finish-n.start
+    local duration = (n.sounds or n.finish)-n.start
     if dx ~= 0 and start+duration > s.last+epsilon then
       message("The note would extend beyond the MIDI item.") return
     end

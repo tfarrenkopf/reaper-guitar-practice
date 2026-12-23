@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: ./run.sh "path/to/Reaper Practice" [levels|engraving|tabview|all|switch|shots|zip|songs FILE...|library FOLDER|crash FOLDER]
+# Usage: ./run.sh "path/to/Reaper Practice" [levels|engraving|tabview|all|switch|shots|zip|songs FILE...|library FOLDER|crash FOLDER|record|rename]
 # Needs Lua 5.4 (or gcc and liblua5.4) and, for pictures, Python 3 with Pillow.
 # WW and HH set the window size, 1600 x 1000 if not given.
 set -e
@@ -17,6 +17,8 @@ case "${2:-all}" in
   engraving) $lua "$here/check_engraving.lua" ;;
   tabview) $lua "$here/check_tabview.lua" ;;
   all) $lua "$here/run_all_levels.lua" ;;
+  record) $lua "$here/run_record.lua"; python3 "$here/render.py" "${WW:-1600}" "${HH:-1000}" "$PC_TMP"/sh_*.txt; echo "Pictures in $PC_TMP" ;;
+  rename) $lua "$here/run_rename.lua" ;;
   switch) $lua "$here/run_switch.lua" ;;
   shots) $lua "$here/shots.lua"; python3 "$here/render.py" "${WW:-1600}" "${HH:-1000}" "$PC_TMP"/sh_*.txt; echo "Pictures in $PC_TMP" ;;
   songs)

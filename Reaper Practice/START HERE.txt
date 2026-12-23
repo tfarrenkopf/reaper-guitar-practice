@@ -1,11 +1,11 @@
-PRACTICE COACH - 24 levels in three workouts
+REAPER GUITAR PRACTICE - 24 levels in three workouts
 
 SET UP (once)
 1. Keep this whole folder together, somewhere permanent such as Documents.
 2. In REAPER: Actions > Show action list > New action > Load ReaScript.
-   Pick "Practice Coach.lua" in this folder, then run it.
+   Pick "Reaper Guitar Practice.lua" in this folder, then run it.
    For a button: right-click an empty spot on the main toolbar > Customize
-   toolbar > Add, and choose Practice Coach. One click opens the window, the
+   toolbar > Add, and choose Reaper Guitar Practice. One click opens the window, the
    next closes it.
 3. Choose Pick a lesson. The first time you start a level, it builds a project
    for it and saves it in the Projects folder here. It also copies small
@@ -51,7 +51,9 @@ PLAYING
 - Notes: All, Home only, Hidden. This is for playing from memory.
 - Clean pass: press it after a clean run at the target tempo. Two in a row and
   you are ready for the next level.
-- To record yourself, pick Piece and press Rec.
+- To record yourself, press Record. Your guitar goes on My guitar, or pick
+  another track. Record and play plays the band from the count-in, records that
+  track only, and stops at the end of the part.
 
 GUITAR PRO SONGS
 - Choose Library > One file, or drop a file on the window. It takes .gp, .gpx,
@@ -82,14 +84,14 @@ GUITAR PRO SONGS
 - The lessons and songs play through Dexed, with MT Power Drum Kit on the drums,
   if you have them. If not, small built-in sounds play. A project made before
   moves over by itself when you open it, and keeps your notes and recordings.
-  The old project file stays next to it, with "-before-synths" in its name.
+  The old project file stays next to it, with "-before-synths" or
+  "-before-one-effect" in its name.
 - Dexed keeps one sound per track. Pick another in its window in REAPER.
-- To use your own amp or synth plugins, swap Dexed or the kit on that track, and
-  remove the "Practice Coach to ..." effect in front of it.
+- To use your own amp or synth plugins, swap Dexed or the kit on that track.
 - The count-in takes one bar, so REAPER's own bar numbers are one ahead.
 
 YOUR OWN SONG
-- In Rhythm level 8, pick Piece and press Rec. When it ends, open More and press
+- In Rhythm level 8, pick Piece and press Record. When it ends, open More and press
   "Send my take".
 - In Lead level 8, open More and press "Use my take". Your recording replaces the
   backing guitar in the piece.

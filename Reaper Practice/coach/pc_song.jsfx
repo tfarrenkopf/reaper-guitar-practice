@@ -1,5 +1,5 @@
-desc:Practice Coach song
-// Plays one track of an imported song. Practice Coach saves a copy of this file for each
+desc:Reaper Guitar Practice song
+// Plays one track of an imported song. Reaper Guitar Practice saves a copy of this file for each
 // kind of instrument, with its own name and its own default for slider1.
 // Every MIDI channel has its own pitch wheel, with a range of twelve half-steps.
 // On the plucked kinds, notes with velocity 64 or lower are palm-muted, 40 or lower dead.

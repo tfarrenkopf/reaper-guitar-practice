@@ -157,7 +157,35 @@ api.TrackFX_SetParamNormalized=function(t,f,i,v) assert(v>=0 and v<=1,dx[i+1]) t
 api.GetSetProjectNotes=function(p,set,v) if set then p.notes=v end return p.notes or "" end
 api.Undo_BeginBlock2=function() end api.Undo_EndBlock2=function() end
 PROJS=projs
-realdo(SRC.."/Practice Coach.lua")
+-- MIDI as REAPER packs it: ticks since the last event, a flag, the message. The last event marks the end of the item.
+api.CountTakes=function(i) return i.take and 1 or 0 end api.GetTake=function(i) return i.take end
+api.GetItemStateChunk=function() return true,"" end
+api.MIDI_GetProjTimeFromPPQPos=function(t,p) return api.TimeMap2_QNToTime(curp,p/960) end
+api.MIDI_GetPPQPosFromProjTime=function(t,x) return api.TimeMap2_timeToQN(curp,x)*960 end
+api.MIDI_GetAllEvts=function(t)
+  local e={} local function add(a,o,...) e[#e+1]={a,o,#e,string.char(...)} end
+  for _,c in ipairs(t.cc or {}) do if c[2]==0xC0 then add(c[1],2,c[2]|c[3],c[4]) else add(c[1],2,c[2]|c[3],c[4],c[5]) end end
+  for _,x in ipairs(t.txt or {}) do e[#e+1]={x[1],2,#e,"\xFF"..string.char(x[2])..x[3]} end
+  local last=0 for _,n in ipairs(t.notes) do add(n[1],3,0x90|(n[5] or 0),n[3],n[4]) add(n[2],1,0x80|(n[5] or 0),n[3],0) last=math.max(last,n[2]) end
+  table.sort(e,function(x,y) if x[1]~=y[1] then return x[1]<y[1] end if x[2]~=y[2] then return x[2]<y[2] end return x[3]<y[3] end)
+  local out,at={},0 for i,x in ipairs(e) do out[i]=string.pack("<i4Bs4",x[1]-at,0,x[4]) at=x[1] end
+  out[#out+1]=string.pack("<i4Bs4",math.max(0,last-at),0,"\xB0\x7B\0") return true,table.concat(out) end
+api.MIDI_SetAllEvts=function(t,d)
+  local at,tick,on=1,0,{} t.notes,t.cc,t.txt={},{},{}
+  while at<=#d do local o,f,m,n=string.unpack("<i4Bs4",d,at) assert(o>=0,"events out of order") tick,at=tick+o,n
+    local a,b,c=m:byte(1,3) local k,ch=a&0xF0,a&15
+    if at>#d then assert(m=="\xB0\x7B\0","the end mark moved")
+    elseif k==0x90 then assert(not on[ch*128+b],"a note starts twice") local x={tick,nil,b,c,ch} on[ch*128+b]=x t.notes[#t.notes+1]=x
+    elseif k==0x80 then local x=assert(on[ch*128+b],"a note ends twice") assert(tick>x[1]) x[2]=tick on[ch*128+b]=nil
+    elseif a==0xFF then t.txt[#t.txt+1]={tick,b,m:sub(3)} else t.cc[#t.cc+1]={tick,k,ch,b,c or 0} end end
+  assert(not next(on),"a note never ends") return true end
+-- Recording is command 1013 here, and adds nothing to the tracks.
+local command=api.Main_OnCommand
+api.Main_OnCommand=function(c) command(c) if c==1013 then curp.play,curp.rec,curp.pos=true,true,curp.cursor end end
+api.GetPlayStateEx=function(p) if not p.play then p.rec=nil end return p.play and (p.rec and 5 or 1) or 0 end
+local info=api.GetSetMediaTrackInfo_String
+api.GetSetMediaTrackInfo_String=function(t,k,v,set) if k=="GUID" then return true,(tostring(t):gsub("table: ","")) end return info(t,k,v,set) end
+realdo(SRC.."/"..(OLD and "Practice Coach.lua" or "Reaper Guitar Practice.lua"))
 EXIT=function() ex() end
 
 local labels={}

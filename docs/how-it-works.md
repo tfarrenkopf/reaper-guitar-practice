@@ -1,6 +1,6 @@
-# How Practice Coach works
+# How Reaper Guitar Practice works
 
-It is plain Lua run by REAPER (a ReaScript), with no build step. `Practice Coach.lua` opens a `gfx` window, redraws it
+It is plain Lua run by REAPER (a ReaScript), with no build step. `Reaper Guitar Practice.lua` opens a `gfx` window, redraws it
 every frame, and drives REAPER through `reaper.*`.
 
 ## Files
@@ -9,7 +9,7 @@ Everything the player needs is in `Reaper Practice/`.
 
 | File | Job |
 | --- | --- |
-| `Practice Coach.lua` | Builds a REAPER project per level, plays, records, sets loops and tempo, saves clean passes, runs the window |
+| `Reaper Guitar Practice.lua` | Builds a REAPER project per level, plays, records, sets loops and tempo, saves clean passes, runs the window |
 | `coach/levels.lua` | The level format: parses bars into notes, lays out sections, makes the drums, loads all levels, adds Recall |
 | `coach/level1.lua` | Level 1 of each workout |
 | `coach/rhythm.lua`, `dyads.lua`, `lead.lua` | Levels 2 to 8 of each workout |
@@ -18,6 +18,8 @@ Everything the player needs is in `Reaper Practice/`.
 | `coach/glyphs.png`, `glyphs.lua` | Music symbols cut from Bravura, and where each one sits |
 | `coach/symbols.png`, `symbols.lua` | More symbols, for imported songs. Made by `tools/art/symbols.py` |
 | `coach/screens.lua` | The game's screens: title, map, stage, trophies, options, help |
+| `Practice Coach.lua`, `coach/rename.lua` | The old name of the app: opens the new file, and renames a toolbar button from before |
+| `coach/record.lua` | Record and play: which track is armed, and the screen that asks |
 | `coach/library.lua` | The library: its list of songs, search, copies, and importing whole folders |
 | `coach/import/describe.lua` | A song's name and description, from its folders, file name and music |
 | `coach/songs.lua` | Imported songs: the library screen, the import screen, the practice screen and its transport |
@@ -26,6 +28,7 @@ Everything the player needs is in `Reaper Practice/`.
 | `coach/import/gpif.lua`, `binary.lua` | Read Guitar Pro 6 to 8, and 3 to 5, into the same tables |
 | `coach/import/song.lua` | Writes out repeats, works out pitches, times, tempo map, sections and MIDI |
 | `coach/import/project.lua` | Lays the song out as a REAPER project |
+| `coach/import/bake.lua` | Fits a track's MIDI to Dexed or MT Power Drum Kit |
 | `coach/import/dexed.lua` | Dexed sounds, one for each kind of instrument |
 | `coach/pixel.lua` | Pixel art, pixel type, panels, buttons |
 | `coach/neck.lua` | Fretboard and chord boxes |
@@ -33,7 +36,6 @@ Everything the player needs is in `Reaper Practice/`.
 | `coach/worlds.lua` | World names and the one-line description of each level |
 | `coach/art/` | Pictures and fonts, made by `tools/art/` |
 | `coach/pc_guitar.jsfx`, `pc_bass.jsfx`, `pc_drums.jsfx` | The band's sounds |
-| `coach/pc_dexed.jsfx`, `pc_mtkit.jsfx` | Fit a song's MIDI to Dexed and to MT Power Drum Kit |
 | `coach/pc_song.jsfx` | The sounds of imported songs without those plugins, eight kinds in one file |
 | `coach/staff.lua` | Puts our engraving inside Guitar Tab View |
 | `Guitar Tab View/` | Third-party note editor, opened from More > Note editor. Its staff drawing is changed |
@@ -105,19 +107,22 @@ the sound, not the page.
 
 The player asked for Dexed on every instrument track and MT Power Drum Kit on the drums, in the levels as well.
 
-- Each track gets a small JSFX and then the plugin. The JSFX changes only what the plugin hears, so the MIDI item is the same
-  with either kind of sound, and `P.switch` can move an older song over by swapping effects.
-- `pc_dexed.jsfx` puts every note on its own channel, because Dexed bends all notes of a channel together, listens to all
-  channels at once, and only has a fixed bend range (24 half-steps) in MPE mode. It holds back program changes, which would
-  swap Dexed's sound, and makes palm-muted and dead notes short.
+- The plugin is the only effect on the track. The player asked for that. Up to version 2.5 a small JSFX in front of it changed the
+  notes on their way in. Now `bake.lua` makes the same changes in the MIDI itself, once per take, and marks the take
+  (`P_EXT:PRACTICE_FITTED_V1`). The result was compared with the old JSFX on 8,227 notes: the same notes, lengths and bends.
+- For Dexed it takes out program changes, which would swap Dexed's sound, and makes palm-muted and dead notes short. Dexed bends
+  all its notes together unless each held note has a channel of its own (MPE), and then has a fixed range of 24 half-steps. So
+  notes move to channels 2 to 16, but only in takes that have bends. Two held notes on one channel turn Dexed's MPE off for good.
+- The mark also holds the written length of the shortened notes, so Guitar Tab View still shows them right.
 - `dexed.lua` sets a sound through Dexed's parameters, by name. Dexed 1.0 and 1.1 spell some names differently: both are there.
   A track gets the sound for the program that plays most of its notes.
 - MT Power Drum Kit follows General MIDI except for the hi-hat pedal (65, while 44 is half open), and has no second ride or hand
-  percussion. `pc_mtkit.jsfx` moves those to the nearest piece. The map came from a third-party table, not from the maker.
-- The levels bend by two half-steps and send no program, so they use a copy of the filter, `pc_dexed_level.jsfx`, written by
-  `installSounds`. `P.levelTracks` in `project.lua` holds their sounds, set as loud as the built-in ones were.
+  percussion. `bake.lua` moves those to the nearest piece. The map came from a third-party table, not from the maker.
+- The levels bend by two half-steps, the songs by twelve. `P.levelTracks` in `project.lua` holds the levels' sounds, set as loud
+  as the built-in ones were.
 - `U.modernize` in `songs.lua` moves an older project over once, when it is open and stopped. It saves only if nothing else was
-  unsaved, after copying the file to `...rpp-before-synths`. The project ExtState `synths` marks it as done.
+  unsaved, after copying the file to `...rpp-before-synths`. The project ExtState `synths` marks it
+  as done: 1 is a project from 2.3 to 2.5 with the extra JSFX, which goes away the next time it is open (copy: `...rpp-before-one-effect`), 2 is current.
 - If REAPER doesn't list a plugin, its tracks fall back to `pc_song.jsfx` or `pc_drums.jsfx`, and the coach says so.
 
 Names, descriptions and favorites are in `Projects/Songs/library.txt`, one line per song with tabs between the fields. A change
@@ -170,7 +175,7 @@ Finishing loops or pieces while testing in someone's REAPER adds XP to their rea
 It also imports a small made-up song.
 `tools/test/run.sh` goes further: it clicks through every level, and any Guitar Pro files you give it, against a stand-in for
 REAPER, and can save pictures of the screens.
-Neither one is REAPER, so look at the change there too. Close and reopen Practice Coach to load new code.
+Neither one is REAPER, so look at the change there too. Close and reopen Reaper Guitar Practice to load new code.
 
 What has been seen in real REAPER so far: the title, the Foundry map, Rhythm 5 with playback, and parts of Rhythm 8 and
 Lead 2, 4, 7 and 8. Dyads 2 to 8, the results screen and trophies have not. Imported songs were

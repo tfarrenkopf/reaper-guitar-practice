@@ -9,7 +9,7 @@ local L = dofile(here.."import"..sep.."song.lua")
 local P = dofile(here.."import"..sep.."project.lua")(T, L)
 local page = dofile(here.."songpage.lua")(here, E.S)
 local N = dofile(here.."neck.lua")(K, M)
-local U = {soundKinds=P.kinds, soundFile=P.soundFile, levelFilter=P.levelFilter, levelTracks=P.levelTracks,
+local U = {soundKinds=P.kinds, soundFile=P.soundFile, fit=P.fit, levelTracks=P.levelTracks,
   addSynth=P.addSynth, missingForLevels=P.missingForLevels, load=page.load}
 local floor, max, min = math.floor, math.max, math.min
 local fmt = string.format
@@ -186,8 +186,9 @@ function U.open(name)
   return true
 end
 
--- Moves the open song or level to the synths, and saves it if nothing else was unsaved.
-function U.switch()
+-- Moves the open song or level to the synths, and saves it if nothing else was unsaved. Where a player
+-- went back to a built-in sound after an earlier move (done is "1"), that track stays.
+function U.switch(done)
   local cur = E.cur()
   local ok, err = T.installSounds()
   if not ok then E.say(err) return end
@@ -195,20 +196,23 @@ function U.switch()
   local _, path = r.EnumProjects(-1, "")
   local clean = path ~= "" and r.IsProjectDirty(proj) == 0
   r.Undo_BeginBlock2(proj)
-  local moved, stayed = P.switch(cur)
-  if stayed == 0 and #P.missingFor(cur) == 0 then r.SetProjExtState(proj, EXT, "synths", "1") end
-  r.Undo_EndBlock2(proj, "Practice Coach: play through Dexed and MT Power Drum Kit", -1)
-  if moved == 0 then E.say("The synths did not load. Restart REAPER and try again.") return end
+  local fits = P.canFit(cur)
+  local moved, stayed = 0, 0
+  if done ~= "1" then moved, stayed = P.switch(cur) end
+  P.fit(cur)
+  if stayed == 0 and #P.missingFor(cur) == 0 then r.SetProjExtState(proj, EXT, "synths", "2") end
+  r.Undo_EndBlock2(proj, "Reaper Guitar Practice: play through Dexed and MT Power Drum Kit", -1)
+  if moved == 0 and not fits then E.say("The synths did not load. Restart REAPER and try again.") return end
   r.MarkProjectDirty(proj)
   if clean then                                           -- with a copy of the file as it was
-    local keep = path.."-before-synths"
+    local keep = path..(moved > 0 and "-before-synths" or "-before-one-effect")
     local data = not r.file_exists(keep) and contents(path)
     local f = data and io.open(keep, "wb")
     if f then f:write(data) f:close() end
     r.Main_SaveProject(proj, false)
   end
-  E.say(clean and "This now plays through Dexed and MT Power Drum Kit."
-    or "This now plays through Dexed and MT Power Drum Kit. Save the project in REAPER to keep it.")
+  E.say((moved > 0 and "This now plays through Dexed and MT Power Drum Kit." or "Dexed and MT Power Drum Kit are now the only effect on their tracks.")
+    ..(clean and "" or " Save the project in REAPER to keep it."))
 end
 
 -- Runs on every frame. Projects made before the synths came move over once, when they are open
@@ -220,7 +224,7 @@ function U.modernize()
   looked = cur
   P.lookAgain()
   local _, done = r.GetProjExtState(cur.project, EXT, "synths")
-  if done == "" and P.canSwitch(cur) then U.switch() end
+  if done == "" and P.canSwitch(cur) or done ~= "2" and P.canFit(cur) then U.switch(done) end
 end
 
 ---------------------------------------------------------------- importing
@@ -246,7 +250,7 @@ local function present(file, data, song)
     if pending.fit and pending.fit ~= 0 then ok, trouble = pcall(prepare, pending.fit) end
   end
   if not ok then
-    r.ShowConsoleMsg("Practice Coach could not read "..file..":\n"..tostring(trouble).."\n")
+    r.ShowConsoleMsg("Reaper Guitar Practice could not read "..file..":\n"..tostring(trouble).."\n")
     pending = nil
     E.say("Something in this file could not be read. See the console window.")
     return
@@ -358,14 +362,14 @@ local function build()
   r.Main_OnCommand(40295, 0)                              -- View: Zoom out project, so the whole song shows
   r.UpdateArrange()
   if not ran then
-    r.ShowConsoleMsg("Practice Coach could not build the song:\n"..tostring(whole).."\n")
+    r.ShowConsoleMsg("Reaper Guitar Practice could not build the song:\n"..tostring(whole).."\n")
     E.say("Something went wrong. See the console window.")
     return
   end
   B.put(name, {file=file, print=p.print, title=info.title, about=info.about})
   tellProject(proj, info)
   r.SetProjExtState(proj, EXT, "song", name)
-  if #P.missing(p.song) == 0 then r.SetProjExtState(proj, EXT, "synths", "1") end
+  if #P.missing(p.song) == 0 then r.SetProjExtState(proj, EXT, "synths", "2") end
   r.SetProjExtState(proj, EXT, "songfile", file)
   r.SetProjExtState(proj, EXT, "songshift", tostring(p.shift))
   r.SetProjExtState(proj, EXT, "songpart", tostring(p.part or 0))
@@ -455,8 +459,10 @@ local function record()
   if E.playing() then E.stop() end
   sg.loop = false
   rewind()
+  E.rec.arm()
   r.Main_OnCommand(1013, 0)
 end
+U.record = record
 local function pickSection(i)
   local was = E.playing()
   if was then E.stop() end
@@ -1013,7 +1019,7 @@ local function stage()
 
   y = y+24
   bx = K.button(playing and "Stop" or "Play", x, y, toggle, {w=62, on=true, color=playing and "red" or "gold", id="play"})
-  bx = K.button("Rec", bx, y, record, {on=E.recording(), color="red", id="rec"})
+  bx = K.button(E.recording() and "Stop" or "Record", bx, y, E.rec.open, {on=E.recording(), color="red", id="rec"})
   bx = K.button("-5", bx+4, y, function() setRate(speed-0.05) end, {id="slower"})
   local speedW = 86
   K.text(fmt("%.0f%% speed", speed*100), bx+speedW/2-2, y, speed >= 0.999 and "gold" or "bone", nil, "center")

@@ -60,10 +60,10 @@ local function title()
   K.scene(0, 0, 0, K.w, K.h, 360)
   local cx = floor(K.w/2)
   local a, ah = K.iconSize("logo1")
-  local b = K.iconSize("logo2")
+  local b, c = K.iconSize("logo2"), K.iconSize("logo3")
   local bob = K.motion and floor(sin(K.t*1.4)*2+0.5) or 0
-  local lx, ly = floor(cx-(a+b+4)/2), floor(K.h*0.10)+bob
-  K.icon("logo1", lx, ly) K.icon("logo2", lx+a+4, ly)
+  local lx, ly = floor(cx-(a+b+c+8)/2), floor(K.h*0.10)+bob
+  K.icon("logo1", lx, ly) K.icon("logo2", lx+a+4, ly) K.icon("logo3", lx+a+b+8, ly)
 
   local l = lastLevel()
   local x, y, w = cx-110, floor(K.h*0.10)+ah+22, 220
@@ -278,10 +278,7 @@ local function stage(cur)
 
   y = y+24 bx = x
   bx = K.button(playing and "Stop" or "Play", bx, y, E.toggle, {w=62, on=true, color=playing and "red" or "gold", id="play"})
-  if piece then
-    bx = K.button("Rec", bx, y, function() if E.recording() then E.stop() else E.record() end end,
-      {on=E.recording(), color="red", id="rec"})
-  end
+  bx = K.button(E.recording() and "Stop" or "Record", bx, y, E.rec.open, {on=E.recording(), color="red", id="rec"})
   bx = K.button("-5", bx+4, y, function() E.setTempo(bpm-5) end, {id="slower"})
   local tempoW = 86
   K.text(fmt("%.0f BPM", bpm), bx+tempoW/2-2, y, bpm >= w.target-0.5 and "gold" or "bone", nil, "center")
@@ -459,13 +456,15 @@ local function options()
     {"Moving scenery", "Sparks, rain and the guitarist's nodding.", K.motion and "On" or "Off", function() K.motion = not K.motion save("motion", K.motion and "1" or "0") end},
     {"Scan lines", "Faint dark lines over the pictures. Never over the music.", K.lines and "On" or "Off", function() K.lines = not K.lines save("scanlines", K.lines and "1" or "0") end},
   }
-  if (cur.workout or cur.song) and cur.mine then
-    local input = r.GetMediaTrackInfo_Value(cur.mine, "I_RECINPUT")
-    local mon = r.GetMediaTrackInfo_Value(cur.mine, "I_RECMON") ~= 0
-    rows[#rows+1] = {"Guitar input", "The interface input your guitar uses here.", "Input "..fmt("%d", input+1),
-      function() r.SetMediaTrackInfo_Value(cur.mine, "I_RECINPUT", input == 0 and 1 or 0) end}
+  if (cur.workout or cur.song) and E.rec.track() then
+    local mine, mineName = E.rec.track()
+    if #mineName > 24 then mineName = mineName:sub(1, 22).."..." end
+    local input = r.GetMediaTrackInfo_Value(mine, "I_RECINPUT")
+    local mon = r.GetMediaTrackInfo_Value(mine, "I_RECMON") ~= 0
+    rows[#rows+1] = {"Guitar input", "The interface input for "..mineName..".", "Input "..fmt("%d", input+1),
+      function() r.SetMediaTrackInfo_Value(mine, "I_RECINPUT", input == 0 and 1 or 0) end}
     rows[#rows+1] = {"Hear guitar through REAPER", "Leave this off if you already hear the ToneX.", mon and "On" or "Off",
-      function() r.SetMediaTrackInfo_Value(cur.mine, "I_RECMON", mon and 0 or 1) end}
+      function() r.SetMediaTrackInfo_Value(mine, "I_RECMON", mon and 0 or 1) end}
     if cur.workout or E.songs.editable() then
       rows[#rows+1] = {"Note editor", "Opens Guitar Tab View, to change notes by hand.", "Open", E.openEditor}
     end
@@ -504,6 +503,7 @@ local function help()
     {"Library", "Import Guitar Pro files and play along: pick a part, loop a section, slow it down. Songs count as time played but earn no XP."},
     {"The music", "Written an octave higher than it sounds, as usual for guitar, in C minor with three flats. Square bracket: down-stroke. V: up-stroke. P.M.: palm mute."},
     {"The neck", "Colored: play it now. White outline: next. Gold dots: every C. Gray dots: the other notes of this part."},
+    {"Record", "Plays the band and records your guitar, one time through. It goes on My guitar, or on a track you pick."},
     {"Keys", "Space play or stop, 1 to 4 pick a part, - and + tempo, N notes, G guide, V view, C clean pass, Esc back. Arrows and Enter work on every button."},
   }) do
     K.text(p[1], lx, ty, "gold")
@@ -540,7 +540,7 @@ function X.draw()
   if ui.screen ~= shown then shown = ui.screen end
   local s = ui.screen
   if s == "title" then title() elseif s == "map" then map() elseif s == "trophies" then trophies()
-  elseif s == "options" then options() elseif s == "help" then help()
+  elseif s == "options" then options() elseif s == "record" then E.rec.draw() elseif s == "help" then help()
   elseif SONGS[s] then E.songs.draw(s)
   else
     stage(cur)
@@ -573,6 +573,7 @@ function X.key(ch)
     if st.result and s == "stage" then st.result = nil
     elseif s == "stage" then if E.playing() then E.stop() end pointAt(cur.workout) go("map")
     elseif s == "options" then go(ui.from or "title")
+    elseif s == "record" then E.rec.close()
     elseif s ~= "title" then go("title") end
     return
   end

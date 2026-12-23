@@ -1,10 +1,12 @@
 -- Lays an imported song out as a REAPER project: tempo map, named tracks in folders,
 -- instruments, MIDI on the channels the file uses, and a region for every part.
--- T holds the track helpers of Practice Coach.lua.
+-- T holds the track helpers of Reaper Guitar Practice.lua.
 return function(T, L)
 local r = reaper
 local P = {}
-local X = dofile(debug.getinfo(1, "S").source:match("^@(.*[/\\])").."dexed.lua")
+local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
+local X = dofile(HERE.."dexed.lua")
+local F = dofile(HERE.."bake.lua")
 local floor, max, min = math.floor, math.max, math.min
 
 -- The kinds of sound pc_song.jsfx can make, in the order of its slider1, and how loud each starts.
@@ -29,8 +31,8 @@ function P.instrument(t) return t.drums and "Drum kit" or L.programs[t.program] 
 
 -- Drums play through MT Power Drum Kit, everything else through Dexed. A synth that is not
 -- installed leaves its tracks on the small built-in sounds.
-P.synths = {dexed={title="Dexed", word="dexed", filter="pc_dexed.jsfx"},
-  kit={title="MT Power Drum Kit", word="powerdrumkit", filter="pc_mtkit.jsfx"}}
+P.synths = {dexed={title="Dexed", word="dexed"},
+  kit={title="MT Power Drum Kit", word="powerdrumkit"}}
 local function squash(s) return (s:lower():gsub("[^%w]", "")) end
 
 local found = {}
@@ -50,10 +52,14 @@ local function find(s)                                    -- the synth's name in
   return found[s]
 end
 function P.lookAgain() found = {} end                      -- a synth may have been installed since
+-- Our own effects, by the names they have or had.
+local function ours(name)
+  return name:find("Reaper Guitar Practice", 1, true) or name:find("Practice Coach", 1, true) or name:find("pc_%a+[%w_]*%.jsfx")
+end
 local function has(tr, s)                                 -- the synth's place on a track
   for i = 0, r.TrackFX_GetCount(tr)-1 do
     local _, name = r.TrackFX_GetFXName(tr, i, "")
-    if not name:find("^JS") and not name:find("Practice Coach", 1, true) and squash(name):find(s.word, 1, true) then return i end
+    if not name:find("^JS") and not ours(name) and squash(name):find(s.word, 1, true) then return i end
   end
 end
 
@@ -70,43 +76,36 @@ local function mainProgram(t)
   return best
 end
 
--- What a track should play through: {synth, sound for Dexed, its loudness, filter in front}.
+-- What a track should play through: {synth, sound for Dexed, its loudness}, and how its MIDI is written:
+-- the half-steps of the pitch wheel, and plucked where no program tells a guitar or bass.
 local function wantedBySong(t)
   if t.drums then return {synth=P.synths.kit} end
-  return {synth=P.synths.dexed, sound=X.kindOf(mainProgram(t))}
+  return {synth=P.synths.dexed, sound=X.kindOf(mainProgram(t)), wheel=12}
 end
 -- The tracks of a level, by their role. The loudness follows that of the built-in sounds.
-local LEVEL = "pc_dexed_level.jsfx"
 P.levelTracks = {
   guide={synth=P.synths.dexed, sound="overdriven", gain=0.45, filter=LEVEL},
   harmony={synth=P.synths.dexed, sound="overdriven", gain=0.36, filter=LEVEL},
   backing={synth=P.synths.dexed, sound="overdriven", gain=0.16, filter=LEVEL},
   bass={synth=P.synths.dexed, sound="bass", gain=0.78, filter=LEVEL},
   drums={synth=P.synths.kit}}
--- pc_dexed.jsfx for the levels, whose MIDI has a narrower pitch wheel and no program.
-function P.levelFilter(data)
-  return (data:gsub("desc:[^\r\n]*", "%0 (levels)", 1):gsub("wheel_range = 12;", "wheel_range = 2;", 1):gsub("plucked = 0;", "plucked = 1;", 1))
-end
 
--- Puts a synth at the end of a track, behind the small effect that fits the MIDI to it.
+-- Puts a synth at the end of a track. P.fit makes the track's MIDI right for it.
 function P.addSynth(tr, want)
   local s = want.synth
   local name = find(s)
   if not name then return false end
   local before = r.TrackFX_GetCount(tr)
-  local ok = T.addSound(tr, want.filter or s.filter)
-  if ok then
-    -- The list shows "VST3i: Name (Maker) (16 out)". Try that, then less and less of it.
-    local short = name:gsub("^%w+: *", "")
-    local fx = -1
-    for _, try in ipairs({name, short, (short:gsub(" *%(%d+ out%)$", "")), (short:gsub(" *%(.*$", ""))}) do
-      if fx < 0 then fx = r.TrackFX_AddByName(tr, try, false, -1) end
-    end
-    if fx >= 0 then
-      r.TrackFX_Show(tr, fx, 2)
-      r.TrackFX_Show(tr, fx, 0)
-      if s == P.synths.kit or X.load(tr, fx, want.sound, want.gain) > 100 then return true end
-    end
+  -- The list shows "VST3i: Name (Maker) (16 out)". Try that, then less and less of it.
+  local short = name:gsub("^%w+: *", "")
+  local fx = -1
+  for _, try in ipairs({name, short, (short:gsub(" *%(%d+ out%)$", "")), (short:gsub(" *%(.*$", ""))}) do
+    if fx < 0 then fx = r.TrackFX_AddByName(tr, try, false, -1) end
+  end
+  if fx >= 0 then
+    r.TrackFX_Show(tr, fx, 2)
+    r.TrackFX_Show(tr, fx, 0)
+    if s == P.synths.kit or X.load(tr, fx, want.sound, want.gain) > 100 then return true end
   end
   for i = r.TrackFX_GetCount(tr)-1, before, -1 do r.TrackFX_Delete(tr, i) end
   return false
@@ -149,7 +148,7 @@ local function builtIn(tr)
   local list = {}
   for i = 0, r.TrackFX_GetCount(tr)-1 do
     local _, name = r.TrackFX_GetFXName(tr, i, "")
-    if name:find("Practice Coach", 1, true) or name:find("pc_", 1, true) then list[#list+1] = i end
+    if ours(name) then list[#list+1] = i end
   end
   return list
 end
@@ -171,15 +170,40 @@ function P.switch(cur)
         for k = #old, 1, -1 do r.TrackFX_Delete(tr, old[k]) end
         -- Into the place of the old sound, before any effects the player added behind it.
         local last = r.TrackFX_GetCount(tr)-1
-        if old[1] < last-1 then
-          r.TrackFX_CopyToTrack(tr, last-1, tr, old[1], true)
-          r.TrackFX_CopyToTrack(tr, last, tr, old[1]+1, true)
-        end
+        if old[1] < last then r.TrackFX_CopyToTrack(tr, last, tr, old[1], true) end
         moved = moved+1
       else stayed = stayed+1 end
     end
   end
   return moved, stayed
+end
+
+-- Tracks that have their synth, but also one of our own effects or MIDI that was not written for the synth.
+-- Up to version 2.5 a small effect in front of the synth did what F does to the MIDI.
+function P.canFit(cur)
+  for _, w in ipairs(P.wanted(cur)) do
+    local tr = w[1]
+    if has(tr, w[2].synth) then
+      if #builtIn(tr) > 0 then return true end
+      for i = 0, r.CountTrackMediaItems(tr)-1 do
+        local take = r.GetActiveTake(r.GetTrackMediaItem(tr, i))
+        if take and r.TakeIsMIDI(take) and not F.done(take) then return true end
+      end
+    end
+  end
+  return false
+end
+-- Fits the MIDI of every track to its synth, and leaves the synth as the only one of the two effects.
+function P.fit(cur)
+  local w = cur.workout
+  for _, it in ipairs(P.wanted(cur)) do
+    local tr, want = it[1], it[2]
+    if has(tr, want.synth) then
+      F.track(tr, {kit=want.synth == P.synths.kit, wheel=want.wheel or 2, plucked=not cur.song, bpm=w and (w.start+w.target)/2})
+      local list = builtIn(tr)
+      for k = #list, 1, -1 do r.TrackFX_Delete(tr, list[k]) end
+    end
+  end
 end
 
 local families = {
@@ -299,6 +323,7 @@ function P.build(proj, song)
   r.GetSetProjectInfo_String(proj, "PROJECT_TITLE", song.title or "", true)
   r.GetSetProjectInfo_String(proj, "PROJECT_AUTHOR", song.artist or "", true)
 
+  local tracks = {}
   local mine = T.addTrack(proj, "My guitar", {90,160,230}, "mine")
   r.SetMediaTrackInfo_Value(mine, "I_RECINPUT", 0)
   r.SetMediaTrackInfo_Value(mine, "I_RECMON", 0)
@@ -320,6 +345,7 @@ function P.build(proj, song)
     end
     for i, t in ipairs(set) do
       local tr = T.addTrack(proj, t.name, t.color or f[3], "song"..t.index)
+      tracks[t.index] = tr
       if #set > 1 and i == #set then r.SetMediaTrackInfo_Value(tr, "I_FOLDERDEPTH", -1) end
       r.SetMediaTrackInfo_Value(tr, "D_VOL", min(1.6, max(0, (t.volume or 0.8)/0.8)))
       r.SetMediaTrackInfo_Value(tr, "D_PAN", t.pan)
@@ -339,6 +365,7 @@ function P.build(proj, song)
     end
   end
 
+  P.fit({song=song, tracks=tracks})
   for _, s in ipairs(song.sections) do
     r.AddProjectMarker2(proj, true, r.TimeMap2_QNToTime(proj, count+s.qn), r.TimeMap2_QNToTime(proj, count+s.endQN), s.title, -1, 0)
   end

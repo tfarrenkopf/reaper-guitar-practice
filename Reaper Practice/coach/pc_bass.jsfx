@@ -1,4 +1,4 @@
-desc:Practice Coach bass
+desc:Reaper Guitar Practice bass
 // Plucked-string synth. Pitch wheel range is two half-steps.
 // Notes with velocity 64 or lower are palm-muted.
 slider1:1<0,1,1{Guitar,Bass}>Instrument

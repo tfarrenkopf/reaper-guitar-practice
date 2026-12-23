@@ -1,4 +1,4 @@
-desc:Practice Coach drums
+desc:Reaper Guitar Practice drums
 // 36 kick, 37 stick, 38 snare, 42 closed hat, 46 open hat, 49 crash, 51 ride
 // Imported songs also use the rest of the usual drum map: 41 to 50 toms, and close relatives of the above.
 slider1:-13<-60,0,0.5>Volume (dB)

@@ -13,7 +13,7 @@ for wi,W in ipairs(M.workouts) do for L,w in ipairs(W.levels) do
  local by={} for _,t in ipairs(p.tracks) do by[t.s["P_EXT:PracticeCoach"]]=t end
  assert(by.guide.items[1].sel,"notes shown")
  for role,t in pairs(by) do if role~="mine" and role~="home" then
-  local want=role=="drums" and "PowerDrumKit" or "Dexed" assert(#t.fx==2 and t.fx[2].n:find(want),id.." "..role.." sound") end end
+  local want=role=="drums" and "PowerDrumKit" or "Dexed" assert(#t.fx==1 and t.fx[1].n:find(want),id.." "..role.." sound") end end
  local xp=G.xp
  for si,s in ipairs(w.sections) do
   if p.play then press("play") end press("section"..si) press("play") assert(p.play and math.abs(p.loop[1]-s.startQN)<1e-6)
@@ -28,7 +28,7 @@ for wi,W in ipairs(M.workouts) do for L,w in ipairs(W.levels) do
  end
  assert(G.stars(w)==1) assert(G.xp>xp+60) press("result1") assert(p.ext.clean=="1") key(string.byte("c")) assert(p.ext.clean=="2" and G.stars(w)==3)
  press(L==8 and "result1" or "result2")
- if id=="rhythm8" then press("world1") press("level8") press("start") press("section4") press("rec") assert(CALLS[#CALLS]==1013) local s=w.sections[#w.sections] press("more") os.execute("touch '"..TMP.."/take.wav'")
+ if id=="rhythm8" then press("world1") press("level8") press("start") press("section4") press("rec") press("recordplay") assert(CALLS[#CALLS]==1013 and p.rec and by.mine.v.I_RECARM==1) press("play") local s=w.sections[#w.sections] press("more") os.execute("touch '"..TMP.."/take.wav'")
   local it={v={D_POSITION=(s.startQN-2)*.5,D_LENGTH=(s.endQN-s.startQN+4)*.5},take={v={D_PLAYRATE=1,D_STARTOFFS=0},src=TMP.."/take.wav"}} table.insert(p.tracks[1].items,it) press("option6") assert(ES.take) press("back") press("map") end
  if id=="lead8" then press("world3") press("level8") press("start") press("more") press("option6") assert(#p.tracks[#p.tracks].items==1) press("back") press("section4") press("play") S() S() assert(by.backing.v.B_MUTE==1) press("play") key(27) end
 end end

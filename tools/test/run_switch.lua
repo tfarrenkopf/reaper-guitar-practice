@@ -13,9 +13,9 @@ local function byRole(p)
   for _, t in ipairs(p.tracks) do out[t.s["P_EXT:PracticeCoach"]] = t end
   return out
 end
-local GUITAR = "pc_dexed_level.jsfx > VST3i: Dexed (Digital Suburban)"
+local GUITAR = "VST3i: Dexed (Digital Suburban)"
 local want = {guide=GUITAR, harmony=GUITAR, backing=GUITAR, bass=GUITAR,
-  drums="pc_mtkit.jsfx > VST3i: MT-PowerDrumKit (MANDA AUDIO) (16 out)"}
+  drums="VST3i: MT-PowerDrumKit (MANDA AUDIO) (16 out)"}
 
 S() press("map")
 local other = PROJS[1]
@@ -42,6 +42,23 @@ for w, W in ipairs(M.workouts) do
     assert(names(by.mine) == "VST: ToneX" and #by.mine.items == 1, "the player's track changed")
     assert((SAVES or 0) == saves+(p.dirty and 0 or 1), "only a project without unsaved work is saved")
     assert(p.dirty or reaper.file_exists(p.name.."-before-synths"), "no copy of the old project")
+    -- Up to 2.5 a small effect stood in front of each synth. It goes, and the MIDI does its work.
+    local before = p.dirty and "" or p.name.."-before-one-effect"
+    for role in pairs(want) do
+      if by[role] then
+        table.insert(by[role].fx, 1, {n=role == "drums" and "JS: Practice Coach to MT Power Drum Kit" or "JS: Practice Coach to Dexed (levels)"})
+        by[role].items[1].take.s["P_EXT:PRACTICE_FITTED_V1"] = nil
+      end
+    end
+    p.ext.synths = "1"
+    reaper.SelectProjectInstance(other) S() reaper.SelectProjectInstance(p) S() S()
+    for role, chain in pairs(want) do
+      if by[role] then
+        assert(names(by[role]) == chain..(role == "guide" and " > VST: ReaEQ" or ""), W.key..l.." "..role.." kept: "..names(by[role]))
+        assert(by[role].items[1].take.s["P_EXT:PRACTICE_FITTED_V1"], "the MIDI was not fitted")
+      end
+    end
+    assert(p.ext.synths == "2" and (before == "" or reaper.file_exists(before)), "no copy of the project with two effects")
     -- Going back by hand is the player's choice.
     by.bass.fx = {{n="PracticeCoach/pc_bass.jsfx"}}
     reaper.SelectProjectInstance(other) S() reaper.SelectProjectInstance(p) S() S()

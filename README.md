@@ -1,4 +1,4 @@
-# Practice Coach
+# Reaper Guitar Practice
 
 Play-along guitar workouts for [REAPER](https://www.reaper.fm/), presented as a retro game in one window.
 There are 24 metal-flavoured levels in C standard (C F Bb Eb G C), in three workouts that each build on themselves:
@@ -10,7 +10,7 @@ There are 24 metal-flavoured levels in C standard (C F Bb Eb G C), in three work
 | The Storm Spire | Lead | C minor pentatonic, blues, natural minor and Phrygian, bends and phrasing |
 
 Every level shows standard notation, tab, the fretboard, chord boxes and a line on why each part is there.
-A band plays along, through Dexed and MT Power Drum Kit or small built-in synths. Current version: 2.5.0.
+A band plays along, through Dexed and MT Power Drum Kit or small built-in synths. Current version: 2.6.0.
 
 It also imports your own **Guitar Pro songs** (`.gp`, `.gpx`, `.gp5`, `.gp4`, `.gp3`). Each one becomes a REAPER project with a
 named track for every instrument, and opens in the same window with its sheet music, tab and fretboard.
@@ -21,8 +21,8 @@ You need REAPER. It was built and tried on REAPER 7.86 for Windows, and needs no
 
 1. Clone or download this repo.
 2. In REAPER, choose **Actions > Show action list > New action > Load ReaScript** and pick
-   `Reaper Practice/Practice Coach.lua`. Then run it.
-3. Optional: right-click an empty spot on the main toolbar, choose **Customize toolbar > Add**, and pick Practice Coach.
+   `Reaper Practice/Reaper Guitar Practice.lua`. Then run it.
+3. Optional: right-click an empty spot on the main toolbar, choose **Customize toolbar > Add**, and pick Reaper Guitar Practice.
 4. Choose **Pick a lesson**. The first time you open a level, it builds a REAPER project in `Reaper Practice/Projects/`
    and copies its sound files into REAPER's `Effects/PracticeCoach` folder.
 
@@ -51,7 +51,7 @@ sound. After installing one, open the level or song again and it moves over by i
 
 ### Updating a copy you already use
 
-Close Practice Coach, then copy the contents of `Reaper Practice/` over your installed folder. Keep its `Projects` folder:
+Close Reaper Guitar Practice, then copy the contents of `Reaper Practice/` over your installed folder. Keep its `Projects` folder:
 your level projects and recordings are in there. XP, stars and medals are kept in REAPER's own settings, so they survive.
 
 `Projects/` and audio files are ignored by git, so your recordings are not uploaded.
