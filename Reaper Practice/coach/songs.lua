@@ -84,7 +84,7 @@ end
 
 -- Text fields. typing is the one with the caret: {info, key, at}, at counts letters before the caret.
 local typing
-local search, found = {text=""}, nil                      -- the library's search, and what it found
+local search, found = {text=""}, nil                      -- the library's search: text, genre, kind, order. And what it found
 local function startTyping(info, key) typing = {info=info, key=key, at=utf8.len(info[key])} end
 local function field(label, info, key, x, y, w, hint)
   K.text(label, x, y+5, "gold")
@@ -114,13 +114,15 @@ local function clickedAway()                              -- a click anywhere el
 end
 local ENDS = {[8]="back", [9]="next", [13]="done", [27]="done", [22]="paste", [6579564]="delete",
   [1818584692]="left", [1919379572]="right", [1752132965]="home", [6647396]="end", [30064]="up", [1685026670]="down"}
+local PAGES = {[1885828464]=-1, [1885824110]=1}           -- Page up, Page down
 -- Takes a key when a text field has the caret. letter is REAPER's Unicode code for it, if it gives one.
 function U.type(ch, letter)
   if ui.screen == "songs" and not typing then             -- typing in the library searches it
     if ch <= 32 or ch > 255 and ch>>24 ~= 117 then return false end
     startTyping(search, "text")
   end
-  if not typing or ui.screen ~= "import" and ui.screen ~= "songinfo" and ui.screen ~= "songs" then typing = nil return false end
+  if not typing or ui.screen ~= "import" and ui.screen ~= "songinfo" and ui.screen ~= "songs" and ui.screen ~= "change" then typing = nil return false end
+  if ui.screen == "songs" and PAGES[ch] then return false end
   local info, key, at = typing.info, typing.key, typing.at
   local text = info[key]
   local n = utf8.len(text)
@@ -145,7 +147,11 @@ function U.type(ch, letter)
     if ch == 27 then search.text = "" end
     typing, K.keys, K.focus = nil, true, found and found[1] and "song1" or "import"
   elseif info == search and act == "up" then
-  elseif act == "next" or act == "up" or act == "down" then startTyping(info, key == "title" and "about" or "title")
+  elseif act == "next" or act == "up" or act == "down" then
+    local order = info.genre and (info.title and {"title", "about", "genre"} or {"genre"}) or {"title", "about"}
+    local i = 1
+    for k, name in ipairs(order) do if name == key then i = k end end
+    startTyping(info, order[(i-1+(act == "up" and -1 or 1))%#order+1])
   elseif act == "done" then typing = nil
   elseif act == "paste" then
     local clip = r.APIExists("CF_GetClipboard") and r.CF_GetClipboard("") or ""
@@ -298,7 +304,9 @@ end
 -- Runs on every frame. Importing a folder waits while something plays.
 function U.work()
   if not B.job or E.playing() then return end
-  local done = B.work()
+  local busy = typing or gfx.mouse_cap ~= 0 or gfx.mouse_x ~= U.mouseX or gfx.mouse_y ~= U.mouseY
+  U.mouseX, U.mouseY = gfx.mouse_x, gfx.mouse_y
+  local done = B.work(busy and 0.02 or 0.06)               -- more of the time while the player just watches
   if not done then return end
   found = nil
   local function n(count, one, many) return count == 1 and "1 "..one or count.." "..many end
@@ -733,18 +741,85 @@ local function save(k, v) r.SetExtState(EXT, k, v, true) end
 
 local resumed
 function U.enterList()
-  if not B.job then B.refresh() end
+  if not B.job then B.refresh(true) end
   found, typing = nil, nil
   ui.screen, K.focus, ui.status = "songs", nil, nil
   if not resumed and B.waiting() then B.start() end       -- folders that were not finished last time
   resumed = true
 end
 
--- The screen that changes an imported song's name and description.
+-- The screen where a genre or a type is picked. go gets the name, "-" for songs without a genre, or nil for all.
+local picking
+local function pick(what, list, now, go, all, from)
+  picking = {what=what, list=list, now=now, go=go, all=all, from=from, page=1}
+  typing = nil
+  ui.screen, K.focus = "pick", nil
+end
+local function label(name) return name == "-" and "No genre" or name end
+local function picked(name) ui.screen, K.focus = picking.from, picking.what picking.go(name) end
+local pager
+local function pickList()
+  if not picking then U.enterList() return end
+  local p = picking
+  K.scene(0, 0, 0, K.w, K.h, 360, 0.55)
+  K.button("Back", 10, 10, function() ui.screen, K.focus = p.from, p.what end, {id="back", sign="back"})
+  K.text(p.what == "genre" and "PICK A GENRE" or "PICK A TYPE", K.w/2, 16, "gold", "big", "center")
+  local pw = min(720, K.w-20)
+  local x, y = floor((K.w-pw)/2), 40
+  K.panel(x, y, pw, K.h-y-10, "gold")
+  local columns = pw >= 700 and 4 or 3
+  local rows = max(1, (K.h-y-44)//25)
+  local cells = {}
+  if p.all then cells[1] = {nil, p.all, "All"} end
+  for _, c in ipairs(p.list) do cells[#cells+1] = {c[1], c[2], label(c[1])} end
+  p.page = pager(#cells, rows*columns, p.page, function(by) p.page = p.page+by end)
+  local w = (pw-24)//columns
+  for i = 1, rows*columns do
+    local n = (p.page-1)*rows*columns+i
+    local c = cells[n]
+    if c then
+      local cx, cy = x+12+(i-1)//rows*w, y+8+(i-1)%rows*25
+      local on = c[1] == p.now
+      K.button("", cx, cy, function() picked(c[1]) end, {w=w-6, h=21, on=on, color="gold", id="pick"..n, off=c[2] == 0 and not on})
+      local many = c[2] and tostring(c[2]) or ""
+      local tone = on and "dark" or c[2] == 0 and "dim" or "bone"
+      K.text(fitText(c[3], w-30-K.measure(many)), cx+8, cy+6, tone, nil, nil, on)
+      K.text(many, cx+w-14, cy+6, on and "dark" or "quiet", nil, "right", on)
+    end
+  end
+  if not K.focus then K.focus = "pick1" end
+end
+-- Every genre there is to give a song: those in the library, and the usual ones.
+local function allGenres()
+  local list, seen = {}, {}
+  for _, g in ipairs((B.choices("genre", {text=""}))) do seen[g[1]] = true if g[1] ~= "-" then list[#list+1] = {g[1]} end end
+  for _, g in ipairs(B.genres) do if not seen[g] then list[#list+1] = {g} end end
+  table.sort(list, function(a, b) return a[1] < b[1] end)
+  list[#list+1] = {"-"}
+  return list
+end
+-- The rows that set a genre and a type. leave: nothing has to be picked, because it changes many songs.
+local function sortFields(info, x, y, w, leave)
+  field("Genre", info, "genre", x, y, w-86, leave and "Type or pick one, or leave it as it is" or "None. Type or pick one.")
+  K.button("Pick", x+w-78, y, function()
+    local now = info.genre ~= "" and B.genreName(info.genre) or leave and "" or "-"
+    pick("genre", allGenres(), now, function(g) info.genre = g == "-" and (leave and "No genre" or "") or g end, nil, ui.screen)
+  end, {w=78, id="genre", sign="list"})
+  K.text("Type", x, y+31, "gold")
+  local bx = x+86
+  for i, k in ipairs(B.kinds) do
+    bx = K.button(k, bx, y+26, function() typing = nil info.kind = leave and info.kind == k and "" or k end, {id="kind"..i, on=info.kind == k, color="gold"})
+  end
+end
+
+-- The screen that changes an imported song's name, description, genre and type.
 local editing
 local function editInfo(folder, info, from)
   P.lookAgain()
-  editing = {folder=folder, from=from, info={title=info.title, about=info.about}}
+  B.settle()
+  local song = B.get(folder)
+  editing = {folder=folder, from=from, info={title=info.title, about=info.about, genre=song and song.genre or "", kind=song and song.kind}}
+  editing.genre, editing.kind = editing.info.genre, editing.info.kind
   startTyping(editing.info, "title")
   ui.screen, K.focus = "songinfo", nil
 end
@@ -756,6 +831,15 @@ local function saveInfo()
   local info = {title=tidy(editing.info.title), about=tidy(editing.info.about)}
   if info.title == "" then E.say("A song needs a name.") return end
   if not writeInfo(editing.folder, info) then return end
+  local genre, kind = B.genreName(editing.info.genre), editing.info.kind
+  local known = B.get(editing.folder)
+  if genre ~= editing.genre or kind ~= editing.kind then
+    local own = known.ownGenre
+    if genre ~= editing.genre then own = genre == "" and "-" or genre end
+    if not B.choose({{known, own, kind ~= editing.kind and kind or known.ownKind}}) then
+      E.say("The library could not be saved. Check that its folder can be written to.") return
+    end
+  end
   local cur = E.cur()
   if cur.name == editing.folder and song() then
     cur.info = info
@@ -763,6 +847,50 @@ local function saveInfo()
     r.MarkProjectDirty(cur.project)
   end
   leaveInfo()
+end
+
+-- The screen that gives a genre or a type to every song in the list.
+local many
+local function changeMany()
+  many = {songs={}, info={genre="", kind=""}}
+  for _, item in ipairs(found) do if item.folder then many.songs[#many.songs+1] = item end end
+  typing = nil
+  ui.screen, K.focus = "change", nil
+end
+local function countSongs(n) return n == 1 and "1 song" or n.." songs" end
+local function saveMany()
+  local genre, kind = B.genreName(many.info.genre), many.info.kind
+  if genre == "" and kind == "" then E.say("Pick a genre or a type first.") return end
+  if genre == "No genre" then genre = "-" end
+  local list = {}
+  for i, song in ipairs(many.songs) do
+    list[i] = {song, genre ~= "" and genre or song.ownGenre, kind ~= "" and kind or song.ownKind}
+  end
+  local was = B.choose(list)
+  if not was then E.say("The library could not be saved. Check that its folder can be written to.") return end
+  U.report = "Changed "..countSongs(#list)..(genre ~= "" and ". Genre: "..label(genre) or "")..(kind ~= "" and ". Type: "..kind or "").."."
+  U.undo = {was=was, report=U.report}
+  -- the list goes on showing them
+  if genre ~= "" and search.genre then search.genre = genre end
+  if kind ~= "" and search.kind then search.kind = kind end
+  U.enterList()
+end
+local function change()
+  if not many then U.enterList() return end
+  K.scene(0, 0, 0, K.w, K.h, 360, 0.55)
+  K.button("Back", 10, 10, U.enterList, {id="back", sign="back"})
+  K.text("CHANGE "..#many.songs..(#many.songs == 1 and " SONG" or " SONGS"), K.w/2, 16, "gold", "big", "center")
+  local pw = min(620, K.w-20)
+  local x, y = floor((K.w-pw)/2), 44
+  K.panel(x, y, pw, 128, "gold")
+  local first = many.songs[1].title
+  if #many.songs > 1 then first = first..(#many.songs > 2 and ", "..many.songs[2].title.." and "..#many.songs-2 .." more" or " and "..many.songs[2].title) end
+  K.text(fitText(first, pw-28), x+14, y+12, "bone")
+  sortFields(many.info, x+14, y+32, pw-28, true)
+  K.text("What you don't pick stays as it is.", x+14, y+99, "quiet")
+  K.button("Change "..countSongs(#many.songs), x+pw-154, y+92, saveMany, {w=140, h=24, on=true, color="gold", id="save", sign="check"})
+  if not K.focus then K.focus = "genre" end
+  clickedAway()
 end
 local function switchSounds()
   if E.playing() then E.stop() end
@@ -775,13 +903,14 @@ local function songInfo()
   K.text("EDIT SONG", K.w/2, 16, "gold", "big", "center")
   local pw = min(620, K.w-20)
   local x, y = floor((K.w-pw)/2), 44
-  K.panel(x, y, pw, 104, "gold")
+  K.panel(x, y, pw, 156, "gold")
   field("Name", editing.info, "title", x+14, y+12, pw-28, "The song's name")
   field("Description", editing.info, "about", x+14, y+38, pw-28, "Anything you want to remember")
-  K.button("Save", x+pw-96, y+68, saveInfo, {w=82, h=24, on=true, color="gold", id="save", sign="check"})
+  sortFields(editing.info, x+14, y+64, pw-28)
+  K.button("Save", x+pw-96, y+120, saveInfo, {w=82, h=24, on=true, color="gold", id="save", sign="check"})
   local cur = E.cur()
   if song() and cur.name == editing.folder and P.canSwitch(cur) then
-    y = y+114
+    y = y+166
     K.panel(x, y, pw, 62, "gold")
     K.wrap("This song uses the simple built-in sounds. You can change it to Dexed and MT Power Drum Kit. Notes and recordings stay.", x+14, y+12, pw-150, "bone", 3)
     K.button("Change sounds", x+pw-124, y+18, switchSounds, {w=110, h=24, id="switch"})
@@ -796,23 +925,53 @@ local function setFavorite(song)
 end
 -- What the search finds, favorites first, with a heading over each group.
 local function find()
-  if found and found.text == search.text then return end
+  if found and found.text == search.text and found.genre == search.genre and found.kind == search.kind and found.order == search.order then return end
   local same = found == nil and listPage or 1
-  local favorites, others = B.search(search.text)
-  found = {text=search.text}
+  local favorites, others = B.search(search)
+  local all = search.text == "" and not search.genre and not search.kind
+  found = {text=search.text, genre=search.genre, kind=search.kind, order=search.order, all=all, songs=#favorites+#others}
   if #favorites > 0 then
     found[1] = {heading="FAVORITES", count=#favorites}
     table.move(favorites, 1, #favorites, 2, found)
   end
   if #others > 0 then
-    found[#found+1] = {heading=search.text ~= "" and "FOUND" or #favorites > 0 and "ALL OTHER SONGS" or "ALL SONGS", count=#others}
+    found[#found+1] = {heading=not all and "FOUND" or #favorites > 0 and "ALL OTHER SONGS" or "ALL SONGS", count=#others}
     table.move(others, 1, #others, #found+1, found)
   end
   listPage = same
 end
+local ORDER = {name="Name", artist="Artist", new="Newest"}
+local function nextOrder() search.order = not search.order and "artist" or search.order == "artist" and "new" or nil end
 local function turn(by) listPage = listPage+by end
+-- A bar at the side of a long list. It can be dragged, and then shows where in the list it is.
+local dragging
+local function bar(x, y, h, rows)
+  local pages = math.ceil(#found/rows)
+  if pages < 2 then return end
+  local size = max(12, h//pages)
+  local down = gfx.mouse_cap&1 ~= 0
+  local over = K.mx >= x-2 and K.mx < x+10 and K.my >= y and K.my < y+h
+  if down and over and not U.held then dragging = true end
+  if not down then dragging = nil end
+  U.held = down
+  if dragging then listPage = max(1, min(pages, 1+floor((K.my-y-size/2)/(h-size)*(pages-1)+0.5))) end
+  local at = y+floor((h-size)*(listPage-1)/(pages-1)+0.5)
+  K.rect(x, y, 6, h, {8,8,16})
+  K.rect(x, at, 6, size, (dragging or over) and "gold" or {120,120,160})
+  if not dragging then return end
+  local item = found[(listPage-1)*rows+1]
+  if item and item.heading then item = found[(listPage-1)*rows+2] end
+  if not item then return end
+  return function()                                       -- drawn last, over the list
+    local text = fitText(search.order == "artist" and item.artist ~= "" and item.artist or item.title, 200)
+    local w = K.measure(text)+24
+    local by = max(y, min(y+h-24, at+size//2-12))
+    K.panel(x-w-6, by, w, 24, "gold")
+    K.text(text, x-w+6, by+7, "gold")
+  end
+end
 -- The page buttons under a list, and the mouse wheel. Returns the page to show.
-local function pager(count, rows, at, go)
+pager = function(count, rows, at, go)
   local pages = max(1, math.ceil(count/rows))
   local wheel = gfx.mouse_wheel or 0
   if wheel ~= 0 then at = at+(wheel < 0 and 1 or -1) gfx.mouse_wheel = 0 end
@@ -820,10 +979,10 @@ local function pager(count, rows, at, go)
   if pages > 1 then
     local by = K.h-36
     K.text("Page "..at.." of "..pages, K.w/2, by+5, "quiet", nil, "center")
-    K.button("-10", K.w/2-108, by, function() go(-10) end, {id="back10", off=at == 1})
-    K.button("", K.w/2-74, by, function() go(-1) end, {id="earlier", sign="previous", off=at == 1})
-    K.button("", K.w/2+50, by, function() go(1) end, {id="later", sign="next", off=at == pages})
-    K.button("+10", K.w/2+78, by, function() go(10) end, {id="on10", off=at == pages})
+    K.button("-10", K.w/2-118, by, function() go(-10) end, {id="back10", off=at == 1})
+    K.button("", K.w/2-84, by, function() go(-1) end, {id="earlier", sign="previous", off=at == 1})
+    K.button("", K.w/2+60, by, function() go(1) end, {id="later", sign="next", off=at == pages})
+    K.button("+10", K.w/2+88, by, function() go(10) end, {id="on10", off=at == pages})
   end
   return at
 end
@@ -975,7 +1134,13 @@ local function songs()
     K.button("Import status", x+pw-212, y+16, openImports, {w=112, h=26, id="imports", sign="list"})
     K.button("Pause", x+pw-96, y+16, function() B.pause() found = nil end, {w=82, h=26, id="pause", sign="pause"})
   elseif U.report then
-    K.wrap(U.report, x+16, y+12, pw-130, "bone", 3)
+    local undo = U.undo and U.undo.report == U.report and U.undo.was
+    K.wrap(U.report, x+16, y+12, pw-(undo and 216 or 130), "bone", 3)
+    if undo then
+      K.button("Undo", x+pw-182, y+16, function()
+        if B.choose(undo) then U.report, found = nil, nil E.say("Changed back.") else E.say("The library could not be saved. Check that its folder can be written to.") end
+      end, {w=82, h=26, id="undo", sign="retry"})
+    end
     K.button("OK", x+pw-96, y+16, function() U.report = nil end, {w=82, h=26, on=true, color="gold", id="ok", sign="check"})
   else
     local open = #B.unfinished()
@@ -992,20 +1157,37 @@ local function songs()
   if job and found and job.added >= (found.added or 0)+50 then found = nil end
   find()
   found.added = found.added or job and job.added
-  local clear = search.text ~= "" and 70 or 0
-  field("Search", search, "text", x+4, y, pw-4-clear, "A song, artist, style, tuning or anything in the description")
-  if clear > 0 then K.button("Clear", x+pw-62, y, function() search.text, typing = "", nil end, {w=62, id="clear", sign="clear"}) end
-  y = y+26
+  field("Search", search, "text", x+4, y, pw-4, "A song, artist, genre, tuning or anything in the description")
+  y = y+25
+  local bx = K.button(fitText("Genre: "..(search.genre and label(search.genre) or "All"), 150), x, y, function()
+    local list, total = B.choices("genre", search)
+    pick("genre", list, search.genre, function(g) search.genre = g end, total, "songs")
+  end, {id="genre", on=search.genre ~= nil, color="gold"})
+  bx = K.button("Type: "..(search.kind or "All"), bx, y, function()
+    local list, total = B.choices("kind", search)
+    pick("kind", list, search.kind, function(k) search.kind = k end, total, "songs")
+  end, {id="kind", on=search.kind ~= nil, color="gold"})
+  bx = K.button("Sort: "..ORDER[search.order or "name"], bx, y, nextOrder, {id="order"})
+  if not found.all then
+    K.button("Clear", bx, y, function() search.text, search.genre, search.kind, typing = "", nil, nil, nil end, {id="clear", sign="clear"})
+    if found.songs > 0 then
+      local text = "Change "..countSongs(found.songs)
+      local w = K.measure(text)+30
+      K.button(text, x+pw-w, y, changeMany, {w=w, id="change", sign="edit"})
+    end
+  end
+  y = y+25
   local rows = max(1, (K.h-y-44)//25)
   K.panel(x, y, pw, K.h-y-10, "gold")
   listPage = pager(#found, rows, listPage, turn)
   if #found == 0 then
-    K.text(job and "New songs show here as they come in." or search.text ~= "" and "No songs found. Try fewer words."
+    K.text(job and "New songs show here as they come in." or not found.all and "No songs found. Press Clear to see them all."
       or "No songs yet. Import one to get started.", K.w/2, y+40, "quiet", nil, "center")
     clickedAway()
     return
   end
   local shown = 0
+  local tip = bar(x+pw-10, y+8, rows*25-4, rows)
   for i = 1, rows do
     local item = found[(listPage-1)*rows+i]
     local ry = y+8+(i-1)*25
@@ -1015,7 +1197,7 @@ local function songs()
       K.rect(x+34+tw+K.measure(tostring(item.count)), ry+11, pw-48-tw-K.measure(tostring(item.count)), 1, {74,74,100})
     elseif item then
       shown = shown+1
-      local w = pw-116
+      local w = pw-120
       K.area("star"..shown, x+9, ry, 26, 21, function() setFavorite(item) end)
       K.icon(item.favorite and "star" or "staroff", x+14, ry+floor((21-select(2, K.iconSize("star")))/2))
       K.button("", x+40, ry, function() U.open(item.folder) end, {w=w, h=21, id="song"..shown})
@@ -1025,6 +1207,7 @@ local function songs()
       K.button("Edit", x+w+44, ry, function() editInfo(item.folder, item, "songs") end, {w=58, h=21, id="edit"..shown, sign="edit"})
     end
   end
+  if tip then tip() end
   if not K.focus then K.focus = shown > 0 and "song1" or "import" end
   clickedAway()
 end
@@ -1277,6 +1460,7 @@ end
 
 function U.draw(screen)
   if screen == "songs" then songs() elseif screen == "import" then import() elseif screen == "songinfo" then songInfo()
+  elseif screen == "pick" then pickList() elseif screen == "change" then change()
   elseif screen == "folders" then folders() elseif screen == "imports" then importList() else stage() end
 end
 
@@ -1288,10 +1472,12 @@ function U.key(ch)
   local s = ui.screen
   if ch == 27 then
     if s == "song" and song() and E.playing() then E.stop() end
-    if s == "songinfo" and editing then leaveInfo()
+    if s == "pick" and picking then ui.screen, K.focus = picking.from, picking.what
+    elseif s == "songinfo" and editing then leaveInfo()
     elseif s == "songs" then ui.screen, K.focus = "title", nil else U.enterList() end
     return
   end
+  if s == "songs" and PAGES[ch] then turn(PAGES[ch]) return end
   if s ~= "song" or not song() then return end
   local c = ch >= 32 and ch < 127 and string.char(ch):lower() or ""
   if c == " " then toggle()

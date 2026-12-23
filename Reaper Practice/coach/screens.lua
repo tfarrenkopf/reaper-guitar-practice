@@ -558,7 +558,7 @@ local function banner()                                    -- a new medal or ran
   end
 end
 
-local SONGS = {songs=true, import=true, song=true, songinfo=true, folders=true, imports=true}   -- drawn by songs.lua
+local SONGS = {songs=true, import=true, song=true, songinfo=true, folders=true, imports=true, pick=true, change=true}   -- drawn by songs.lua
 local shown
 function X.draw()
   local cur = E.cur()

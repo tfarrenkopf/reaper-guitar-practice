@@ -10,7 +10,7 @@ There are 24 metal-flavoured levels in C standard (C F Bb Eb G C), in three work
 | The Storm Spire | Lead | C minor pentatonic, blues, natural minor and Phrygian, bends and phrasing |
 
 Every level shows standard notation, tab, the fretboard, chord boxes and a line on why each part is there.
-A band plays along, through Dexed and MT Power Drum Kit or small built-in synths. Current version: 2.8.0.
+A band plays along, through Dexed and MT Power Drum Kit or small built-in synths. Current version: 2.9.0.
 
 Playing in another tuning? Set it under Options. Imported songs and the levels are then moved in pitch until their frets fit your
 guitar. **Pitch** moves the band up or down while it plays.
@@ -46,7 +46,9 @@ REAPER project is built the first time you open it.
 An import can be paused. **Import status** lists what is not finished, to continue with any of them, and the files that did not come
 in, with the reason. A damaged or half-downloaded file never becomes a song. It can be tried again.
 
-The Library has a search and a star on every song. Songs with a star are listed first, under Favorites.
+The Library is made for thousands of songs. It has a search, a star on every song (those are listed first, under Favorites), and
+buttons that narrow the list by **Genre** and **Type**: song, part of a song, riff, lesson or exercise. Both come from the names of
+the folders and files. **Edit** corrects one song, **Change ... songs** corrects everything that was found, and can be undone.
 
 Levels and songs play through two free plugins: [Dexed](https://asb2m10.github.io/dexed/) for the instruments and
 [MT Power Drum Kit](https://www.powerdrumkit.com/) for the drums. A track whose plugin isn't installed uses a small built-in

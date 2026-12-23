@@ -132,6 +132,17 @@ is added at the end, so the last line for a folder counts. Versions 2.2 and 2.3 
 folder, which is still read for songs the list doesn't have. The folder and project file keep the name from the import, because
 REAPER may have the project open.
 
+Genre and type are worked out when the Library needs them (`settle` in `library.lua`), not stored. A genre comes from the names of
+the folders the file was in (`D.style` in `describe.lua`), else from a description made on import, else it is the one most songs by
+the same artist have. The type comes from words in the name and folders (`D.kind`); a piece under 30 seconds is part of a song. Only
+what the player chose is saved, in `genres and types.txt`. It is a file of its own because versions before 2.9 skip lines of
+`library.txt` with more fields. `B.within` says which genres count as metal, rock or jazz.
+
+`tools/test/run.sh "Reaper Practice" big` times the Library with 6,000 made-up songs. Keep these in mind there: the list is searched
+only when something in the search changed, songs are inserted at their place instead of sorting again, and song folders are looked
+through at most every 30 seconds. While importing, a file with the same bytes as an earlier one isn't read as music, and a copy
+isn't built to describe it.
+
 Importing a folder works in small steps from the frame loop (`B.work` in `library.lua`) and waits while something plays.
 
 - `folders to import.txt` has a line for each import with its state. One without a state goes on by itself the first time the

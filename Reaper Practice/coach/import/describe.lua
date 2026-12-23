@@ -11,7 +11,8 @@ local function trim(s) return (s:gsub("%s+", " "):gsub("^[%s,]+", ""):gsub("[%s,
 
 -- The style a folder's name gives away, the narrow ones first.
 local styles = {"gypsy jazz", "stoner rock", "glam metal", "thrash metal", "death metal", "black metal", "doom metal", "math rock",
-  "hard rock", "classic rock", "punk", "grunge", "bluegrass", "fingerstyle", "flamenco", "classical", "country", "funk", "fusion", "jazz",
+  "neoclassical metal", "heavy metal", "power metal", "pirate metal", "folk metal", "nu metal", "progressive metal", "metalcore", "hardcore punk",
+  "post-rock", "progressive rock", "alternative rock", "hard rock", "classic rock", "blues rock", "reggae", "bossa nova", "ragtime", "punk", "grunge", "bluegrass", "fingerstyle", "flamenco", "classical", "country", "funk", "fusion", "jazz",
   "blues", "metal", "rock", "folk", "singer-songwriter", "traditional"}
 local function has(s, word) return (" "..s:gsub("[%s%(%)&/]+", " ").." "):find("[ %-]"..word:gsub("%-", "%%-").."[ %-s]") end
 local function styleOf(folder)
@@ -29,14 +30,26 @@ local function sorts(folder)
   if s == "" or sorting[s] or s:find(" tuning$") or s:match("^%d0s$") then return true end
   for _, style in ipairs(styles) do if s == style or s == "acoustic "..style then return true end end
 end
+-- The style of a row of folders, the innermost that says one. A band's own folder, such as The Moody Blues,
+-- doesn't change what the folders around it said.
+local function bare(folder) return folder:gsub("^%s*[xzXZ]?%d*%.%s+", "") end
+function D.style(folders)
+  local style
+  for _, folder in ipairs(folders) do
+    local own = styleOf(folder)
+    if own and (sorts(bare(folder)) or not style and not folder:lower():find("^the ")) then style = own end
+  end
+  return style
+end
+D.styles = {}                                             -- as they are shown
+for _, s in ipairs(styles) do D.styles[#D.styles+1] = (s:gsub("^%l", string.upper)) end
 local function numbered(folder) return folder:match("^[xzXZ]?%d*%.%s+(.+)$") end
 local function year(folder) return folder:match("%((%d%d%d%d)%)%s*$") or folder:match("^(%d%d%d%d)%s*%-") end
 
 -- Who and what a path says: artist, collection (an album or a set) and style.
 function D.place(folders)
-  local artist, album, style
+  local artist, album
   for _, folder in ipairs(folders) do
-    style = styleOf(folder) or style
     local name = numbered(folder)
     local dated = folder:match("^%d%d%d%d%s*%-%s*(.+)$")
     if name or dated then
@@ -46,7 +59,7 @@ function D.place(folders)
       else artist = trim(folder:gsub("^[Pp]atreon%s*%-%s*", ""):gsub("^[Yy]ou[Tt]ube%s*%-%s*", ""):gsub("%s*%b()%s*$", "")) end
     end
   end
-  return artist, album, style
+  return artist, album, D.style(folders)
 end
 
 ---------------------------------------------------------------- the file's name
@@ -210,6 +223,34 @@ function D.describe(folders, file, raw, song)
   if part then say(hands(raw.tracks[song.part])) end
   if #notes > 0 then say("About the tab: "..table.concat(notes, ", ")) end
   return title, table.concat(out, " "), by
+end
+
+-- What kind of piece it is, from its name, its description and the folders it came from.
+D.kinds = {"Song", "Part of a song", "Riff", "Lesson", "Exercise"}
+local function says(s, ...)                               -- one of these words, whole
+  for _, w in ipairs({...}) do if s:find("%f[%w]"..w.."%f[%W]") then return true end end
+end
+function D.kind(title, about, folders)
+  local t, a, f = plain(title):lower(), about:lower(), plain(table.concat(folders, "/")):lower()
+  local m, sec = about:match("BPM, (%d+):(%d%d)")
+  local seconds = m and m*60+sec
+  if says(t, "exercises?", "scales?", "arpeggios?", "modes", "drills?", "warm%-?ups?") or says(f, "exercises", "practice routines") then return "Exercise" end
+  if says(t, "lessons?", "tutorial", "how to") or a:find("%f[%w]lesson, ") or says(f, "lessons?", "patreon", "youtube") then return "Lesson" end
+  if says(t, "riffs", "licks") or says(t, "riff", "lick") and (seconds or 0) <= 90 then return "Riff" end
+  for inside in t:gmatch("%(([^%)]*)%)") do
+    if says(inside, "solo", "intro", "chorus", "verse", "outro", "bridge", "ending", "excerpt") and not says(inside, "arr", "arrangement", "guitar", "acoustic", "acstc", "piano") then
+      return "Part of a song"
+    end
+  end
+  if t:find("%w%A+intro$") or t:find("%w%A+solo$") and not t:find("guitar solo$") then return "Part of a song" end
+  if seconds and seconds < 30 then return "Part of a song" end
+  return "Song"
+end
+-- The style in a description that was made here.
+function D.said(about)
+  local facts = about:match("^(.-), %d+ BPM, %d+:%d%d")
+  local style = facts and facts:match("([%a%-][%a%- ]*)$")
+  for _, s in ipairs(D.styles) do if s == style then return s end end
 end
 
 ---------------------------------------------------------------- telling copies apart

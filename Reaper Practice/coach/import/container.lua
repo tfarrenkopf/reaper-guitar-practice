@@ -4,6 +4,11 @@ local C = {}
 local byte, char, unpack, concat = string.byte, string.char, string.unpack, table.concat
 local LIMIT = 64*1024*1024                                -- no real score comes near this
 
+local function text(out, n)
+  local parts = {}
+  for i = 1, n, 4096 do parts[#parts+1] = char(table.unpack(out, i, math.min(n, i+4095))) end
+  return concat(parts)
+end
 -- Collects bytes and lets a copy reach back into what was already written.
 local function sink()
   local out, n = {}, 0
@@ -13,12 +18,7 @@ local function sink()
     if back < 1 or back > n then error("damaged data") end
     for _ = 1, count do o.put(out[n+1-back]) end
   end
-  function o.size() return n end
-  function o.text()
-    local parts = {}
-    for i = 1, n, 4096 do parts[#parts+1] = char(table.unpack(out, i, math.min(n, i+4095))) end
-    return concat(parts)
-  end
+  function o.text() return text(out, n) end
   return o
 end
 
@@ -172,39 +172,53 @@ end
 
 ---------------------------------------------------------------- Guitar Pro 6
 
+local mirror = {}                                         -- a byte with its bits in the other order
+for i = 0, 255 do
+  local v = 0
+  for k = 0, 7 do v = v|(i>>k&1)<<(7-k) end
+  mirror[i] = v
+end
 local function unpackBCFZ(data)
   local want = unpack("<I4", data, 5)
   if want > LIMIT then error("too large") end
-  local at, bit, now = 9, 0, 0                            -- bits come highest first
-  local total = #data
-  local out = sink()
-  local ended = false
-  local function one()
-    if bit == 0 then
-      if at > total then ended = true return 0 end
-      now, at, bit = byte(data, at), at+1, 8
+  local at, total = 9, #data
+  local hold, have = 0, 0                                 -- bits come highest first. have counts those not used yet
+  local spare = 0                                         -- made-up bits after the end of the data
+  local out, n = {}, 0
+  while n < want do
+    while have < 49 do                                    -- the longest step takes 35
+      local b = byte(data, at)
+      if not b then b, spare = 0, spare+8 end
+      hold, have, at = hold<<8|b, have+8, at+1
     end
-    bit = bit-1
-    return now>>bit&1
-  end
-  local function high(n) local v = 0 for _ = 1, n do v = v<<1|one() end return v end
-  local function low(n) local v = 0 for i = 0, n-1 do v = v|one()<<i end return v end
-  while out.size() < want and not ended do
-    if one() == 1 then
-      local n = high(4)
-      local back, count = low(n), low(n)
-      if ended then break end
-      out.copy(back, math.min(back, count))
+    if hold>>(have-1)&1 == 1 then                         -- a copy of what came before
+      local bits = hold>>(have-5)&15
+      have = have-5-bits
+      local back = hold>>have&((1<<bits)-1)
+      have = have-bits
+      local count = hold>>have&((1<<bits)-1)
+      if have < spare then break end
+      -- both numbers are stored lowest bit first
+      back = (mirror[back&255]<<8|mirror[back>>8])>>(16-bits)
+      count = (mirror[count&255]<<8|mirror[count>>8])>>(16-bits)
+      if back < 1 or back > n then error("damaged data") end
+      if count > back then count = back end
+      table.move(out, n-back+1, n-back+count, n+1)
+      n = n+count
     else
-      for _ = 1, low(2) do
-        local b = high(8)
-        if ended then break end
-        out.put(b)
+      have = have-3
+      local two = hold>>have&3
+      for _ = 1, two>>1|(two&1)<<1 do
+        have = have-8
+        if have < spare then break end
+        n = n+1
+        out[n] = hold>>have&255
       end
     end
+    if have < spare then break end
   end
-  if out.size() < want-8 then error("the file ends too early") end   -- some files count a byte or two more
-  return out.text()
+  if n < want-8 then error("the file ends too early") end -- some files count a byte or two more
+  return text(out, n)
 end
 
 -- The unpacked container is a small disk with sectors of 4096 bytes. Sectors of kind 2 are files:

@@ -7,17 +7,22 @@
 --                          not come in has no song, but the reason. "-" is one the player took off that list.
 --   folders to import.txt  one line per import: folder, state, files done, files found. No state is one that
 --                          runs by itself, "paused" waits for the player, "away" could not be reached.
--- In the last two the last line for a path counts as well. A line without its end was cut off by a crash.
+--   genres and types.txt   what the player chose: folder, genre, type, and an empty field that shows the line is
+--                          whole. An empty choice is one the library makes by itself, "-" is no genre.
+-- In all of these the last line for a folder or path counts. A line without its end was cut off by a crash.
 --
 -- A song comes in like this, so that a crash at any point leaves no half song: its copy is written as
 -- .part and read back, then it gets its line in library.txt, then the copy gets its real name.
 return function(ROOT, L, tools)
 local r = reaper
+local max = math.max
 local D = dofile(tools.here.."import"..tools.sep.."describe.lua")(L, tools.plain)
 local sep = tools.sep
 local B = {songs={}, print=D.print}                       -- songs: sorted by name
 local CATALOG, DONE, QUEUE = ROOT..sep.."library.txt", ROOT..sep.."imported files.txt", ROOT..sep.."folders to import.txt"
+local OWN = ROOT..sep.."genres and types.txt"
 local byFolder, byPrint, taken = {}, {}, {}
+local readImports, looked, origin                         -- origin: the file a song came from, by its folder
 
 local function contents(path)
   local f = io.open(path, "rb")
@@ -81,28 +86,55 @@ function B.data(song)
   return contents(path)
 end
 
+local stale = true                                        -- genres and types have to be worked out again
+local count = 0
 local function index(song)
   song.sort = key(song.title)
-  song.find = song.sort.." "..key(song.about).." "..key(song.folder)
+  song.find = nil
+  stale = true
+  if not song.age then count = count+1 song.age = count end
   if song.print then
     byPrint[song.print] = byPrint[song.print] or {}
     byPrint[song.print][song.folder] = song
   end
 end
-local function sorted() table.sort(B.songs, function(a, b)
-  if a.sort ~= b.sort then return a.sort < b.sort end return a.folder < b.folder end) end
+local function before(a, b) if a.sort ~= b.sort then return a.sort < b.sort end return a.folder < b.folder end
+local function sorted() table.sort(B.songs, before) end
+local function insert(song)                               -- at its place among the sorted songs
+  local low, high = 1, #B.songs+1
+  while low < high do
+    local mid = (low+high)//2
+    if before(B.songs[mid], song) then low = mid+1 else high = mid end
+  end
+  table.insert(B.songs, low, song)
+end
 
+local own = {}                                            -- the player's genre and type, by folder
 local function read()
-  local seen = {}
+  local seen, n = {}, 0
   for line in lines(CATALOG) do
     local folder, fav, file, print, title, about = line:match("^([^\t]+)\t([01])\t([^\t]+)\t(%x*)\t([^\t]+)\t([^\t]*)$")
-    if folder then seen[folder] = {folder=folder, favorite=fav == "1", file=file ~= "-" and file or nil, print=print ~= "" and print or nil, title=title, about=about} end
+    if folder then
+      local age = seen[folder] and seen[folder].age
+      if not age then n = n+1 age = n end
+      seen[folder] = {folder=folder, favorite=fav == "1", file=file ~= "-" and file or nil, print=print ~= "" and print or nil, title=title, about=about, age=age}
+    end
   end
+  for line in lines(OWN) do
+    local folder, genre, kind = line:match("^([^\t]+)\t([^\t]*)\t([^\t]*)\t$")
+    if folder then own[folder] = {genre ~= "" and genre or nil, kind ~= "" and kind or nil} end
+  end
+  count = max(count, n)
   return seen
 end
 -- Reads the library once, and after that only looks for song folders that came or went.
-local catalog
-function B.refresh()
+-- soon: the folders were looked through a moment ago, so that can wait.
+local catalog, fresh
+function B.refresh(soon)
+  local now = r.time_precise()
+  if soon and fresh and now-fresh < 30 then return end
+  fresh = now
+  readImports()
   catalog = catalog or read()
   local there, list = {}, {}
   taken = {}
@@ -115,7 +147,11 @@ function B.refresh()
       song = {folder=folder, title=title and title ~= "" and tools.tidy(title) or folder, about=tools.tidy(about or ""), file=scoreIn(folder)}
     end
     if song then
-      if not byFolder[folder] then byFolder[folder] = song index(song) end
+      if not byFolder[folder] then
+        byFolder[folder] = song
+        if own[folder] then song.ownGenre, song.ownKind = own[folder][1], own[folder][2] end
+        index(song)
+      end
       list[#list+1] = song
     end
   end
@@ -133,15 +169,102 @@ end
 function B.put(folder, fields)
   local song = byFolder[folder]
   local new = not song
+  local name = song and song.title
   song = song or {folder=folder, title=folder, about=""}
   for k, v in pairs(fields) do song[k] = v end
   if not add(CATALOG, table.concat({folder, song.favorite and "1" or "0", song.file or "-", song.print or "", song.title, song.about}, "\t")) then
     return false
   end
-  if new then byFolder[folder], taken[folder:lower()], B.songs[#B.songs+1] = song, true, song end
-  index(song)
-  if not B.job then sorted() end
+  if new or fields.title or fields.about or fields.print then index(song) end
+  if new then byFolder[folder], taken[folder:lower()] = song, true insert(song)
+  elseif song.title ~= name then sorted() end
   return song
+end
+
+---------------------------------------------------------------- genre, type and artist
+
+B.kinds, B.genres = D.kinds, D.styles
+
+local function artistOf(song)                             -- folders are named "Song - Artist", up to 60 letters
+  local base = song.folder:gsub(" %(original tuning%)", ""):gsub(" %(%d+%)$", "")
+  local artist = base:match("^.+ %- (.+)$") or ""
+  if #base >= 59 or artist == "" then                     -- cut off, so the description has it
+    local first = song.about:match("^(.-)[,.] ") or song.about:match("^(.-)%.?$")
+    if first ~= "" and #first < 60 and tools.plain(first):sub(1, #artist) == artist and (artist ~= "" or not song.about:find("BPM")) then artist = first end
+  end
+  return artist
+end
+local styleOf = {}                                        -- by the path of a folder
+local function settle()
+  if not stale then return end
+  stale = false
+  local votes = {}
+  for _, song in ipairs(B.songs) do
+    if not song.find then
+      local path = origin[song.folder] or ""
+      local dir = path:match("^(.*)[/\\]") or ""
+      local known = styleOf[dir]
+      if not known then
+        known = {names={}}
+        for name in dir:gmatch("[^/\\]+") do known.names[#known.names+1] = name end
+        known.style = D.style(known.names)
+        styleOf[dir] = known
+      end
+      song.artist = artistOf(song)
+      song.artistSort = key(song.artist)
+      song.madeGenre = known.style or D.said(song.about)
+      song.words = table.concat({song.sort, key(song.about), key(song.folder)}, " ")
+      song.madeKind = D.kind(song.title, song.about, known.names)
+    end
+    song.genre = song.ownGenre or song.madeGenre
+    song.kind = song.ownKind or song.madeKind
+    if song.genre and song.genre ~= "-" and song.artist ~= "" then
+      local v = votes[song.artistSort] or {}
+      votes[song.artistSort] = v
+      v[song.genre] = (v[song.genre] or 0)+1
+    end
+  end
+  for artist, v in pairs(votes) do
+    local best
+    for genre, n in pairs(v) do if not best or n > v[best] or n == v[best] and genre < best then best = genre end end
+    votes[artist] = best
+  end
+  for _, song in ipairs(B.songs) do
+    song.guess = votes[song.artistSort]                   -- what the artist's other songs are
+    song.genre = song.genre or song.guess
+    if song.genre == "-" then song.genre = nil end
+    song.find = song.words.." "..key(song.genre or "")..(song.kind ~= "Song" and " "..song.kind:lower() or "")
+  end
+end
+B.settle = settle
+-- Whether a genre is, or is a kind of, another: thrash metal is metal.
+local wide = {Metalcore="Metal", Grunge="Rock", Punk="Rock", ["Hardcore punk"]="Rock", Fusion="Jazz"}
+function B.within(genre, group)
+  if not genre then return group == "-" end
+  return genre == group or wide[genre] == group or genre:lower():sub(-#group-1) == " "..group:lower() or genre:lower() == "post-"..group:lower()
+end
+-- The same words for a genre that is typed, whatever its capitals.
+function B.genreName(text)
+  text = tools.tidy(text)
+  local low = key(text)
+  for _, g in ipairs(D.styles) do if g:lower() == low then return g end end
+  for _, song in ipairs(B.songs) do if song.genre and key(song.genre) == low then return song.genre end end
+  return (text:gsub("^%l", string.upper))
+end
+-- Saves the player's choice of genre and type for a list of songs: {{song, genre, type}, ...}. An empty genre is
+-- "-", and nil goes back to what the library finds. Returns the choices as they were, in the same form.
+function B.choose(list)
+  local text, was = {}, {}
+  for i, c in ipairs(list) do text[i] = table.concat({c[1].folder, c[2] or "", c[3] or "", "\n"}, "\t") end
+  if #text == 0 then return was end
+  text[#text] = text[#text]:sub(1, -2)
+  if not add(OWN, table.concat(text)) then return end
+  for i, c in ipairs(list) do
+    was[i] = {c[1], c[1].ownGenre, c[1].ownKind}
+    c[1].ownGenre, c[1].ownKind = c[2], c[3]
+  end
+  stale = true
+  return was
 end
 
 -- A folder with nothing but an unfinished copy is what a crash left behind. It can be used again.
@@ -169,16 +292,56 @@ end
 -- The songs with the same music.
 function B.same(print) return byPrint[print] or {} end
 
--- Favorites first, then the rest. Every word has to be in the name, the description or the folder.
-function B.search(text)
-  local words, favorites, others = {}, {}, {}
-  for w in key(text):gmatch("%S+") do words[#words+1] = w end
+-- Favorites first, then the rest. want: text, every word of which has to be in the name, the description, the
+-- folder, the genre or the type; genre, "-" for songs without one; kind; order, "artist" or "new" or by name.
+local function passes(song, words, genre, kind)
+  if genre and not B.within(song.genre, genre) or kind and song.kind ~= kind then return false end
+  for _, w in ipairs(words) do if not song.find:find(w, 1, true) then return false end end
+  return true
+end
+local function split(text) local words = {} for w in key(text):gmatch("%S+") do words[#words+1] = w end return words end
+function B.search(want)
+  settle()
+  local words, favorites, others = split(want.text), {}, {}
   for _, song in ipairs(B.songs) do
-    local fits = true
-    for _, w in ipairs(words) do if not song.find:find(w, 1, true) then fits = false break end end
-    if fits then local to = song.favorite and favorites or others to[#to+1] = song end
+    if passes(song, words, want.genre, want.kind) then
+      local to = song.favorite and favorites or others
+      to[#to+1] = song
+    end
+  end
+  if want.order then
+    local function first(a, b)
+      if want.order == "new" then return a.age > b.age end
+      if a.artistSort ~= b.artistSort then return b.artistSort == "" or a.artistSort ~= "" and a.artistSort < b.artistSort end
+      return before(a, b)
+    end
+    table.sort(favorites, first)
+    table.sort(others, first)
   end
   return favorites, others
+end
+-- What can be picked for a genre or a type with the rest of the search as it is: {{name, songs}, ...}.
+-- A wide genre counts the narrow ones too.
+function B.choices(what, want)
+  settle()
+  local words, n, total, list = split(want.text), {}, 0, {}
+  for _, song in ipairs(B.songs) do
+    if passes(song, words, what == "kind" and want.genre or nil, what == "genre" and want.kind or nil) then
+      local v = song[what] or "-"
+      n[v], total = (n[v] or 0)+1, total+1
+    end
+  end
+  if what == "kind" then for _, k in ipairs(D.kinds) do list[#list+1] = {k, n[k] or 0} end return list, total end
+  for v in pairs(n) do if v ~= "-" then list[#list+1] = {v, 0} end end
+  for _, wider in ipairs({"Metal", "Rock", "Jazz"}) do
+    local inside = false
+    for v in pairs(n) do inside = inside or B.within(v, wider) end
+    if inside and not n[wider] then list[#list+1] = {wider, 0} end
+  end
+  for _, g in ipairs(list) do for v, k in pairs(n) do if v ~= "-" and B.within(v, g[1]) then g[2] = g[2]+k end end end
+  table.sort(list, function(a, b) return a[1] < b[1] end)
+  if n["-"] then list[#list+1] = {"-", n["-"]} end
+  return list, total
 end
 
 -- Adds a song with a copy of its Guitar Pro file, in a new folder of its own. Returns the folder and the file.
@@ -199,10 +362,16 @@ end
 
 ---------------------------------------------------------------- the list of imports
 
-local imports, looked, tried                              -- by path: imports and files. tried: paths in order
-local function readImports()
+local imports, tried                                      -- by path: imports, and looked for files. tried: paths in order
+local function cameFrom(path, folder, why)                -- a copy only counts when nothing else is known
+  if folder ~= "" and folder ~= "-" and (why == "" or not origin[folder]) then
+    if origin[folder] ~= path and byFolder[folder] then byFolder[folder].find, stale = nil, true end
+    origin[folder] = path
+  end
+end
+readImports = function()
   if imports then return end
-  imports, looked, tried = {}, {}, {}
+  imports, looked, tried, origin = {}, {}, {}, {}
   for line in lines(QUEUE) do
     local path, state, at, total = line:match("^([^\t]+)\t?([^\t]*)\t?(%d*)\t?(%d*)$")
     if path and path:match("%S") then
@@ -215,6 +384,7 @@ local function readImports()
     if path then
       if not looked[path] then tried[#tried+1] = path end
       looked[path] = {folder=folder, why=why}
+      cameFrom(path, folder, why)
     end
   end
 end
@@ -231,6 +401,7 @@ local function note(path, folder, why)
   if before and before.folder == folder and before.why == why then return true end
   if not before then tried[#tried+1] = path end
   looked[path] = {folder=folder, why=why}
+  cameFrom(path, folder, why)
   return add(DONE, path.."\t"..folder.."\t"..why)
 end
 -- The imports that are not finished.
@@ -270,10 +441,19 @@ function B.queue(folder)
   return short
 end
 
+-- A file with the very same bytes as one that came in just now is a copy, and need not be read as music.
+local function sameFile(job, data)
+  for _, song in ipairs(job.bytes[#data] or {}) do if byFolder[song.folder] and B.data(song) == data then return song end end
+end
+local function remember(job, data, folder)
+  job.bytes[#data] = job.bytes[#data] or {}
+  table.insert(job.bytes[#data], byFolder[folder])
+end
+
 local function newJob()
   B.refresh()
   B.prints()
-  return {dirs={}, files={}, again={}, hollow={}, at=0, added=0, copies=0, before=0, failed=0, other=0, missing={}}
+  return {bytes={}, dirs={}, files={}, again={}, hollow={}, at=0, added=0, copies=0, before=0, failed=0, other=0, missing={}}
 end
 local function nextFolder(job, path)
   job.root, job.dirs, job.files, job.at, job.again, job.hollow = path, {{path=path, names={}}}, {}, 0, {}, {}
@@ -302,10 +482,7 @@ function B.retry()
   end
   if #job.files > 0 then B.job = job end
 end
-local function leave()
-  B.job = nil
-  sorted()
-end
+local function leave() B.job = nil end
 function B.pause()
   local job = B.job
   if not job then return end
@@ -353,12 +530,18 @@ local function bring(job, f)                              -- brings in one file
   local seen = looked[f.path]
   if seen and byFolder[seen.folder] then job.before = job.before+1 return end
   local data, why = contents(f.path)
+  local twin = data and sameFile(job, data)
   local ok, print, title, about, artist = pcall(function()
+    if twin and twin.about ~= "" then return end
     if not data then error(why, 0) end
     local raw, err = L.read(data)
     if not raw then error(err, 0) end
     if not hasNotes(raw) then error("There are no notes in this file.", 0) end
-    return D.print(raw), D.describe(f.names, f.name, raw, L.build(raw, {shift=0}))
+    local print = D.print(raw)
+    local _, same = next(B.same(print))
+    twin = same
+    if twin and twin.about ~= "" then return print end
+    return print, D.describe(f.names, f.name, raw, L.build(raw, {shift=0}))
   end)
   if not ok then
     if not f.second then                                  -- another try at the end. It may still be downloading.
@@ -370,18 +553,18 @@ local function bring(job, f)                              -- brings in one file
     end
     return
   end
-  local _, twin = next(B.same(print))
-  title, about = tools.tidy(title), tools.tidy(about)
   if twin then
     job.copies = job.copies+1
-    if twin.about == "" then B.put(twin.folder, {about=about}) end
+    if twin.about == "" then B.put(twin.folder, {about=tools.tidy(about)}) end
     if not note(f.path, twin.folder, "a copy") then job.broken = true end
     return
   end
+  title, about = tools.tidy(title), tools.tidy(about)
   local folder = B.add(tools.folderName(title..(artist and " - "..artist or "")), data, f.name:match("([^%.]+)$"):lower(),
     {print=print, title=title, about=about})
   if not folder then job.broken = true return end
   job.added = job.added+1
+  remember(job, data, folder)
   if not note(f.path, folder, "") then job.broken = true end
 end
 
@@ -398,11 +581,11 @@ local function step(job)
   else return true end
 end
 
--- Works for a moment. Runs on every frame. Returns the finished or broken job.
-function B.work()
+-- Works for this many seconds. Runs on every frame. Returns the finished or broken job.
+function B.work(seconds)
   local job = B.job
   if not job then return end
-  local stop = r.time_precise()+0.03
+  local stop = r.time_precise()+(seconds or 0.03)
   repeat
     local done = step(job)
     if job.broken then B.pause() return job end

@@ -5,6 +5,7 @@
 
 local entities = {lt="<", gt=">", amp="&", quot='"', apos="'"}
 local function clean(s)
+  if not s:find("&", 1, true) then return s end
   return (s:gsub("&(#?x?)(%w+);", function(kind, v)
     if kind == "" then return entities[v] end
     local n = tonumber(v, kind == "#x" and 16 or 10)
@@ -20,7 +21,7 @@ local function parse(xml)
     local open = xml:find("<", at, true)
     if not open then break end
     local top = stack[#stack]
-    if open > at then top.text = top.text..clean(xml:sub(at, open-1)) end
+    if open > at and xml:find("%S", at) < open then top.text = top.text..clean(xml:sub(at, open-1)) end
     if xml:sub(open, open+8) == "<![CDATA[" then
       local a = xml:find("]]>", open, true) or error("damaged file")
       top.text = top.text..xml:sub(open+9, a-1)
@@ -36,7 +37,9 @@ local function parse(xml)
       elseif first ~= "?" and first ~= "!" then
         local body = xml:sub(open+1, e-1)
         local node = {tag=body:match("^[^%s/]+") or "", attr={}, text=""}
-        for k, v in body:gmatch('([%w_:]+)%s*=%s*"([^"]*)"') do node.attr[k] = clean(v) end
+        if body:find("=", 1, true) then
+          for k, v in body:gmatch('([%w_:]+)%s*=%s*"([^"]*)"') do node.attr[k] = clean(v) end
+        end
         top[#top+1] = node
         if body:sub(-1) ~= "/" then stack[#stack+1] = node end
       end
