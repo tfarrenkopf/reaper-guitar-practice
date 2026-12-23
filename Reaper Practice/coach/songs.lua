@@ -20,6 +20,7 @@ local sg = {}                                             -- how the open song i
 local pending                                             -- the file on the import screen
 local B                                                   -- the library, library.lua
 local listPage = 1
+local listed                                              -- what Import status shows. Emptied when something changes.
 
 ---------------------------------------------------------------- names
 
@@ -72,7 +73,8 @@ local function tidy(s)                                    -- one line of valid t
   if not utf8.len(s) then s = s:gsub("[\128-\255]", function(c) return utf8.char(c:byte()) end) end
   return (s:gsub("[%c%s]+", " "):gsub("^ ", ""):gsub(" $", ""))
 end
-B = dofile(here.."library.lua")(ROOT, L, {here=here, sep=sep, plain=plain, tidy=tidy, folderName=folderName})
+B = dofile(here.."library.lua")(ROOT, L, {here=here, sep=sep, plain=plain, tidy=tidy, folderName=folderName,
+  keep=function(folder) return E.board and E.board.hasSong(folder) end})
 local function writeInfo(folder, info)
   if B.put(folder, {title=info.title, about=info.about}) then return true end
   E.say("The library could not be saved. Check that its folder can be written to.")
@@ -311,13 +313,16 @@ function U.work()
   if not done then return end
   found = nil
   local function n(count, one, many) return count == 1 and "1 "..one or count.." "..many end
-  local text = done.added == 0 and "No new songs." or n(done.added, "new song", "new songs").." in the library."
+  local text = done.only and "" or done.added == 0 and "No new songs." or n(done.added, "new song", "new songs").." in the library."
+  if (done.doubles or 0) > 0 then
+    text = text.." "..n(done.doubles, "duplicate was", "duplicates were").." taken out of the list. Import status shows which, and can put them back."
+  elseif done.only and not done.broken then listed = nil return end
   if done.copies > 0 then text = text.." "..n(done.copies, "copy was", "copies were").." skipped." end
   if done.failed > 0 then text = text.." "..n(done.failed, "file", "files").." could not be imported. Import status says why." end
   if done.other > 0 then text = text.." "..n(done.other, "Power Tab file was", "Power Tab files were").." left out." end
   if #done.missing > 0 then text = text.." This folder is empty or can't be reached: "..plain(done.missing[1]) end
   if done.broken then text = "Can't save in "..plain(ROOT)..". The import stopped." end
-  U.report = text
+  U.report, listed = text:gsub("^ ", ""), nil
 end
 
 local function choose()
@@ -382,6 +387,7 @@ local function build()
     return
   end
   B.put(name, {file=file, print=p.print, title=info.title, about=info.about})
+  B.putBack(name)                                         -- opened from its file, so it is wanted
   tellProject(proj, info)
   r.SetProjExtState(proj, EXT, "song", name)
   if #P.missing(p.song) == 0 then r.SetProjExtState(proj, EXT, "synths", "2") end
@@ -747,6 +753,7 @@ function U.enterList()
   ui.screen, K.focus, ui.status = "songs", nil, nil
   if not resumed and B.waiting() then B.start() end       -- folders that were not finished last time
   resumed = true
+  B.compare()                                             -- songs from before this was there, or after a crash
 end
 
 -- For the practice board: reads the library, and finds a song in it.
@@ -1075,7 +1082,6 @@ end
 
 -- The screen with the imports that are not finished, and the files that did not come in.
 local importsPage = 1
-local listed                                              -- what it shows. Emptied when something changes.
 local function openImports()
   importsPage, listed = 1, nil
   ui.screen, K.focus = "imports", nil
@@ -1096,6 +1102,11 @@ local function importList()
       listed[#listed+1] = {heading="FILES THAT COULD NOT BE IMPORTED", count=#bad}
       table.move(bad, 1, #bad, #listed+1, listed)
     end
+    local double = B.doubles()
+    if #double > 0 then
+      listed[#listed+1] = {heading="DUPLICATES TAKEN OUT", count=#double, doubles=true}
+      table.move(double, 1, #double, #listed+1, listed)
+    end
   end
   if #listed == 0 then K.text("All done. Every file was imported.", K.w/2, y+40, "quiet", nil, "center") end
   local rows = max(1, (K.h-y-44)//25)
@@ -1106,10 +1117,18 @@ local function importList()
     local ry = y+8+(i-1)*25
     if item and item.heading then
       K.text(item.heading..(item.count and "  "..item.count or ""), x+14, ry+7, "gold")
-      if item.count then
+      if item.doubles then K.text("Nearly the same tab as another song", x+pw-14, ry+7, "quiet", nil, "right")
+      elseif item.count then
         K.button("Try again", x+pw-164, ry, function() U.report = nil B.retry() end, {w=86, h=21, id="again", sign="retry", off=job ~= nil})
         K.button("Clear list", x+pw-74, ry, function() B.clearProblems() listed = nil end, {w=62, h=21, id="clearlist", off=job ~= nil})
       end
+    elseif item and item.of then
+      local tw = K.text(fitText(item.song.folder, floor(pw*0.42)), x+14, ry+6, "bone")
+      K.text(fitText("same as "..item.of.folder, pw-tw-130), x+28+tw, ry+6, "quiet")
+      K.button("Put back", x+pw-88, ry, function()
+        if B.putBack(item.song.folder) then listed, found = nil, nil
+        else E.say("The library could not be saved. Check that its folder can be written to.") end
+      end, {w=76, h=21, id="putback"..n, off=job ~= nil})
     elseif item and item.why then
       local tw = K.text(fitText(item.name, floor(pw*0.45)), x+14, ry+6, "bone")
       K.text(fitText(item.why, pw-tw-42), x+28+tw, ry+6, "quiet")
@@ -1138,7 +1157,13 @@ local function songs()
   local x, y = floor((K.w-pw)/2), 40
   K.panel(x, y, pw, 58, "gold")
   local job = B.job
-  if job then
+  if job and job.check then
+    local total = #job.check.songs
+    K.text("Looking for duplicates", x+16, y+12, "gold")
+    K.text(E.playing() and "Waits while you play, then goes on." or fmt("Song %d of %d", min(job.check.at, total), total), x+16, y+28, "bone")
+    K.meter(x+16, y+43, pw-250, 6, job.check.at/total, K.rgb.gold)
+    K.button("Pause", x+pw-96, y+16, function() B.pause() found = nil end, {w=82, h=26, id="pause", sign="pause"})
+  elseif job then
     local total = #job.files
     K.text(fmt(#job.dirs > 0 and "File %d of %d, still looking for more. New songs: %d" or "File %d of %d. New songs: %d", job.at, total, job.added), x+16, y+12, "gold")
     K.text(fitText(E.playing() and "Waits while you play, then goes on." or job.now or "Looking for Guitar Pro files", pw-250), x+16, y+28, "bone")
@@ -1156,7 +1181,7 @@ local function songs()
     K.button("OK", x+pw-96, y+16, function() U.report = nil end, {w=82, h=26, on=true, color="gold", id="ok", sign="check"})
   else
     local open = #B.unfinished()
-    local more = open > 0 or #B.problems() > 0
+    local more = open > 0 or #B.problems() > 0 or B.left > 0
     K.text("Import Guitar Pro songs", x+16, y+12, "gold")
     K.wrap(open == 1 and "1 import is not finished. See Import status." or open > 1 and open.." imports are not finished. See Import status."
       or "One song or a whole folder. You can also drop them here.", x+16, y+28, pw-(more and 364 or 248), "bone", 2)

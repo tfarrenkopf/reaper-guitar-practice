@@ -78,6 +78,9 @@ GUITAR PRO SONGS
 - You can pause. Import status shows what is not finished: press Continue on
   the one you want. It also lists files that did not come in, and why. Try again
   gives them another go, for example once they are downloaded.
+- After an import, a tab that is nearly the same as another one leaves the list, and
+  the fuller one stays. Songs you starred, edited, opened or put on the board stay
+  too. Nothing is deleted: Import status shows them, and Put back returns one.
 - To search, start typing in the Library: a song, artist, genre, tuning, tempo.
   Click a star to put a song under Favorites, at the top.
 - Genre and Type narrow the list. A type is Song, Part of a song, Riff, Lesson

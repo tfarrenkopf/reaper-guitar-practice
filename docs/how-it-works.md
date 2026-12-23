@@ -134,6 +134,11 @@ is added at the end, so the last line for a folder counts. Versions 2.2 and 2.3 
 folder, which is still read for songs the list doesn't have. The folder and project file keep the name from the import, because
 REAPER may have the project open.
 
+Once an import is done, or when the Library opens with songs that were never compared and no import waits, `compare` in `library.lua` looks for tabs that
+are nearly the same. It reads only songs that share a name, or tempo, length and tuning. `D.alike` wants nine in ten different bars
+to match, counted from both sides, so another version, a solo or a bass part of the song stays. A copy is written to `duplicates.txt`
+and left out of `B.songs`. Its folder is not deleted. `mine` lists what is never taken out.
+
 Genre and type are worked out when the Library needs them (`settle` in `library.lua`), not stored. A genre comes from the names of
 the folders the file was in (`D.style` in `describe.lua`), else from a description made on import, else it is the one most songs by
 the same artist have. The type comes from words in the name and folders (`D.kind`); a piece under 30 seconds is part of a song. Only
