@@ -18,7 +18,9 @@ Everything the player needs is in `Reaper Practice/`.
 | `coach/glyphs.png`, `glyphs.lua` | Music symbols cut from Bravura, and where each one sits |
 | `coach/symbols.png`, `symbols.lua` | More symbols, for imported songs. Made by `tools/art/symbols.py` |
 | `coach/screens.lua` | The game's screens: title, map, stage, trophies, options, help |
-| `coach/songs.lua` | Imported songs: their list, the import screen, the practice screen and its transport |
+| `coach/library.lua` | The library: its list of songs, search, copies, and importing whole folders |
+| `coach/import/describe.lua` | A song's name and description, from its folders, file name and music |
+| `coach/songs.lua` | Imported songs: the library screen, the import screen, the practice screen and its transport |
 | `coach/songpage.lua` | Staff and tab for one track of a song, in any key, meter and tuning |
 | `coach/import/container.lua` | Unpacks `.gp` and `.gpx` files |
 | `coach/import/gpif.lua`, `binary.lua` | Read Guitar Pro 6 to 8, and 3 to 5, into the same tables |
@@ -118,8 +120,18 @@ The player asked for Dexed on every instrument track and MT Power Drum Kit on th
   unsaved, after copying the file to `...rpp-before-synths`. The project ExtState `synths` marks it as done.
 - If REAPER doesn't list a plugin, its tracks fall back to `pc_song.jsfx` or `pc_drums.jsfx`, and the coach says so.
 
-A song's name and description are in `name and description.txt` in its folder. The folder and project file keep the name from
-the import.
+Names, descriptions and favorites are in `Projects/Songs/library.txt`, one line per song with tabs between the fields. A change
+is added at the end, so the last line for a folder counts. Versions 2.2 and 2.3 kept a `name and description.txt` in each song's
+folder, which is still read for songs the list doesn't have. The folder and project file keep the name from the import, because
+REAPER may have the project open.
+
+Importing a folder works in small steps from the frame loop (`B.work` in `library.lua`) and waits while something plays.
+
+- `folders to import.txt` holds the folders that are not finished. The Library goes on with them the first time it is opened.
+- `imported files.txt` holds every file that was looked at, so the same folder can be imported again for what is new. A file that
+  couldn't be read has the reason in the last field. Delete its line to try it again.
+- `D.print` in `describe.lua` makes a number from tunings, frets and note values. Files with the same number are the same music.
+- A song from a folder has only its Guitar Pro file. It has a project once it went through the import screen, on first opening.
 
 `installSounds` writes `pc_song.jsfx` out eight times, each with another default for `slider1`. The list is in `project.lua` and
 must match `kind_of` in the synth.
@@ -159,7 +171,7 @@ Neither one is REAPER, so look at the change there too. Close and reopen Practic
 What has been seen in real REAPER so far: the title, the Foundry map, Rhythm 5 with playback, and parts of Rhythm 8 and
 Lead 2, 4, 7 and 8. Dyads 2 to 8, the results screen and trophies have not. Imported songs were
 tried with one song (Guitar Pro 6, one clean guitar, 11 bars): the file dialog, import, build, tracks, regions, tempo map, playback,
-section loop, speed-up, Stage and Sheet view and the Songs list work. Not seen there: a song with drums, bass or several parts,
+section loop, speed-up, Stage and Sheet view and the list of songs work. Not seen there: a song with drums, bass or several parts,
 dropping a file, original pitch, recording over a song, and opening a song that isn't already in a project tab. The rest was checked
 only in the stand-in: 190 Guitar Pro files. Nobody has judged the song sounds by ear. The Dexed sounds and bends were measured
 in the Linux builds of Dexed 1.0.1 and 1.1.1. Dexed, MT Power Drum Kit, the text fields and the move to the synths have not been

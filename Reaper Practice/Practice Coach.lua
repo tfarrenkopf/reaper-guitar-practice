@@ -1,11 +1,11 @@
 -- @description Practice Coach
--- @version 2.3.0
+-- @version 2.4.0
 -- @about
 --   Play-along guitar workouts in C standard, as a game in one window. Builds a
 --   REAPER project for each level, then shows the music, the neck and the reason
 --   for each part. It also imports Guitar Pro songs.
 local r = reaper
-local VERSION = "2.3.0"
+local VERSION = "2.4.0"
 local TITLE = "Practice Coach"
 local EXT = "PracticeCoach"
 local here = debug.getinfo(1, "S").source:match("^@(.*[/\\])") or ""
@@ -545,11 +545,17 @@ local function frame()
       if b then (b.twice or b.go)() else screens.enter() end
     else screens.key(ch) end
   end
-  local dropped, path = gfx.getdropfile(0)                -- a Guitar Pro file dropped on the window
-  if dropped > 0 then
-    gfx.getdropfile(-1)
-    songs.offer(path)
+  local dropped = {}                                      -- Guitar Pro files or a folder dropped on the window
+  while true do
+    local there, path = gfx.getdropfile(#dropped)
+    if there < 1 then break end
+    dropped[#dropped+1] = path
   end
+  if #dropped > 0 then
+    gfx.getdropfile(-1)
+    songs.drop(dropped)
+  end
+  songs.work()
   gfx.update()
   r.defer(frame)
 end

@@ -72,7 +72,7 @@ local function title()
   local items = {
     {l and "Continue: "..l.title:gsub("Dyads and triads", "Dyads").." "..l.level or "Start playing", resume, "continue", true},
     {"Pick a lesson", function() if l then pointAt(l) end walk.x = nil go("map") end, "map"},
-    {"Songs", function() E.songs.enterList() end, "songs"},
+    {"Library", function() E.songs.enterList() end, "songs"},
     {"Trophies", function() go("trophies") end, "trophies"},
     {"Options", function() ui.from = "title" go("options") end, "options"},
     {"How to play", function() go("help") end, "help"},
@@ -501,7 +501,7 @@ local function help()
     {"Recall, Learn, Build, Piece", "Recall goes back over the last level. Hide the notes to test yourself. Learn is slow, with a guide guitar. Build loops, drops the guide halfway and gets faster. The piece is the boss."},
     {"Stars", "One for playing the piece to the end. One for each clean pass at the goal tempo. You decide what is clean: the game does not listen to your guitar."},
     {"XP", "Finishing loops, getting faster, pieces and clean passes all earn XP and raise your rank."},
-    {"Songs", "Import a Guitar Pro file and play along: pick a part, loop a section, slow it down. Songs count as time played but earn no XP."},
+    {"Library", "Import Guitar Pro files and play along: pick a part, loop a section, slow it down. Songs count as time played but earn no XP."},
     {"The music", "Written an octave higher than it sounds, as usual for guitar, in C minor with three flats. Square bracket: down-stroke. V: up-stroke. P.M.: palm mute."},
     {"The neck", "Colored: play it now. White outline: next. Gold dots: every C. Gray dots: the other notes of this part."},
     {"Keys", "Space play or stop, 1 to 4 pick a part, - and + tempo, N notes, G guide, V view, C clean pass, Esc back. Arrows and Enter work on every button."},

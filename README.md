@@ -10,7 +10,7 @@ There are 24 metal-flavoured levels in C standard (C F Bb Eb G C), in three work
 | The Storm Spire | Lead | C minor pentatonic, blues, natural minor and Phrygian, bends and phrasing |
 
 Every level shows standard notation, tab, the fretboard, chord boxes and a line on why each part is there.
-A band plays along, through Dexed and MT Power Drum Kit or small built-in synths. Current version: 2.3.0.
+A band plays along, through Dexed and MT Power Drum Kit or small built-in synths. Current version: 2.4.0.
 
 It also imports your own **Guitar Pro songs** (`.gp`, `.gpx`, `.gp5`, `.gp4`, `.gp3`). Each one becomes a REAPER project with a
 named track for every instrument, and opens in the same window with its sheet music, tab and fretboard.
@@ -28,12 +28,19 @@ You need REAPER. It was built and tried on REAPER 7.86 for Windows, and needs no
 
 Controls, reading the music and guitar input are explained in [START HERE.txt](Reaper%20Practice/START%20HERE.txt).
 
-### Importing a song
+### Importing songs
 
-Choose **Songs > Import**, or drop a Guitar Pro file on the window. The next screen has the song's name and description, which
+Choose **Library > One file**, or drop a Guitar Pro file on the window. The next screen has the song's name and description, which
 you can change, and lists its tracks with their instruments,
 MIDI channels and tunings. Pick the one you want to practice, choose between your C standard tuning and the original pitch,
 and press **Build it**. The song and a copy of the file are kept in `Reaper Practice/Projects/Songs/`.
+
+**Library > Folder**, or dropping a folder on the window, brings in every Guitar Pro file in it and its subfolders. The originals
+stay as they are. Copies of the same music come in once, also when they are saved in another format. Each song gets a name and
+a description from its folders and its music: artist, album, style, tempo, length, tuning, instruments and techniques. Its
+REAPER project is built the first time you open it. An import can be stopped and continued.
+
+The Library has a search and a star on every song. Songs with a star are listed first, under Favorites.
 
 Levels and songs play through two free plugins: [Dexed](https://asb2m10.github.io/dexed/) for the instruments and
 [MT Power Drum Kit](https://www.powerdrumkit.com/) for the drums. A track whose plugin isn't installed uses a small built-in

@@ -126,12 +126,14 @@ api.GetPlayPositionEx=function(p) return tl(p,p.pos) end
 api.AddProjectMarker2=function(p,_,a,b,n) p.regions[#p.regions+1]={api.TimeMap2_timeToQN(p,a),api.TimeMap2_timeToQN(p,b),n} end
 api.GetSet_LoopTimeRange2=function(p,set,_,a,b) if set then p.loop={api.TimeMap2_timeToQN(p,a),api.TimeMap2_timeToQN(p,b)} end end
 local function ls(d,ty) local o={} local h=io.popen('find "'..d..'" -mindepth 1 -maxdepth 1 -type '..ty..' -printf "%f\\n" 2>/dev/null | sort') for l in h:lines() do o[#o+1]=l end h:close() return o end
-api.EnumerateSubdirectories=function(d,i) if i<0 then return end return ls(d,"d")[i+1] end
-api.EnumerateFiles=function(d,i) if i<0 then return end return ls(d,"f")[i+1] end
+local listed={}                                           -- REAPER remembers a folder until it is asked for item -1
+local function item(d,ty,i) if i<0 then listed[ty..d]=nil return end listed[ty..d]=listed[ty..d] or ls(d,ty) return listed[ty..d][i+1] end
+api.EnumerateSubdirectories=function(d,i) return item(d,"d",i) end
+api.EnumerateFiles=function(d,i) return item(d,"f",i) end
 api.Main_SaveProjectEx=function(p,f) p.name=f local h=assert(io.open(f,"w")) h:write("x") h:close() end
 api.Main_openProject=function(f) curp.name=f:gsub("^noprompt:","") for _,q in ipairs(SAVED or {}) do if q.name==curp.name then for k,v in pairs(q) do curp[k]=v end end end end
 api.GetMediaItemInfo_Value=function(i,k) return i.v[k] end
-DROP=nil function g.getdropfile(i) if i==-1 then DROP=nil return 0 end if DROP then return 1,DROP end return 0 end
+DROP=nil function g.getdropfile(i) if i==-1 then DROP=nil return 0 end if DROP and i==0 then return 1,DROP end return 0 end
 -- Dexed and MT Power Drum Kit, with the parameter names of Dexed 1.0. NOSYNTHS takes them away.
 NOSYNTHS=os.getenv("NOSYNTHS")=="1"
 local synths={"VSTi: Dexed (Digital Suburban)","VST3i: Dexed (Digital Suburban)","VST3i: MT-PowerDrumKit (MANDA AUDIO) (16 out)"}

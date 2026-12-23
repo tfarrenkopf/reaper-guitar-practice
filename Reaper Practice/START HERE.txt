@@ -54,16 +54,21 @@ PLAYING
 - To record yourself, pick Piece and press Rec.
 
 GUITAR PRO SONGS
-- Choose Songs > Import, or drop a file on the window. It takes .gp, .gpx, .gp5,
-  .gp4 and .gp3.
+- Choose Library > One file, or drop a file on the window. It takes .gp, .gpx,
+  .gp5, .gp4 and .gp3.
+- Library > Folder brings in every Guitar Pro file in a folder and the folders
+  in it. Copies come in once, and your own files stay as they are. You can stop
+  and continue. A song from a folder is built the first time you open it.
+- To search, start typing in the Library: a song, artist, style, tuning, tempo.
+  Click a star to put a song under Favorites, at the top.
 - Name and Description are yours to change. Click one and type. Edit, in the
-  Songs list or next to an open song, changes them later.
+  Library or next to an open song, changes them later.
 - Click the track you want to practice. If its frets fit your guitar at another
   pitch, "My tuning" moves the whole band to C standard. "Original pitch"
   leaves the song where it was written.
 - Build it makes a REAPER project: one named track per instrument, on its own
   MIDI channel, with a sound, the tempo map and a region for each section. It
-  stays in the Songs list. Importing the same file again opens the same project.
+  stays in the Library. Importing the same file again opens the same project.
 - < and > step through the sections. Click the name for the whole song.
 - -5 and +5 change the speed in percent. With Speed up on, each loop adds 5
   percent until full speed.

@@ -8,7 +8,7 @@ local function problem(...) problems = problems+1 print("PROBLEM: "..string.form
 
 for _, name in ipairs({"Practice Coach", "Guitar Tab View/Guitar Tab View", "coach/dyads", "coach/glyphs", "coach/ink",
   "coach/lead", "coach/level1", "coach/levels", "coach/neck", "coach/page", "coach/pixel", "coach/progress",
-  "coach/rhythm", "coach/score", "coach/screens", "coach/songpage", "coach/songs", "coach/staff", "coach/symbols", "coach/worlds",
+  "coach/library", "coach/rhythm", "coach/score", "coach/screens", "coach/songpage", "coach/songs", "coach/staff", "coach/symbols", "coach/worlds",
   "coach/import/binary", "coach/import/dexed", "coach/import/container", "coach/import/gpif", "coach/import/project", "coach/import/song", "coach/art/art"}) do
   local ok, err = loadfile(app..name..".lua")
   if not ok then problem("%s", err) end
