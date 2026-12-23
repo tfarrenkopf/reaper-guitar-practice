@@ -14,8 +14,8 @@ import zipfile
 from urllib.parse import quote
 from xml.sax.saxutils import escape, quoteattr
 
-REPO = "https://github.com/tfarrenkopf/reaper-practice"
-RAW = "https://raw.githubusercontent.com/tfarrenkopf/reaper-practice"
+REPO = "https://github.com/tfarrenkopf/reaper-guitar-practice"
+RAW = "https://raw.githubusercontent.com/tfarrenkopf/reaper-guitar-practice"
 APP = "Reaper Practice"
 NAME = "Reaper Guitar Practice"
 MAIN = NAME + ".lua"

@@ -10,7 +10,7 @@
 
 ![The title screen](docs/pictures/title.png)
 
-[**Install it**](#install) | [The free sounds](#the-sounds-dexed-and-mt-power-drum-kit) | Current version: 2.14.0
+[**Install it**](#install) | [The free sounds](#the-sounds-dexed-and-mt-power-drum-kit) | Current version: 2.14.1
 
 ## What it does
 
@@ -107,7 +107,7 @@ No songs come with it: the Library starts empty and is for your own Guitar Pro f
 2. Choose **Extensions > ReaPack > Import repositories**, paste this address and press OK:
 
    ```
-   https://github.com/tfarrenkopf/reaper-practice/releases/latest/download/index.xml
+   https://github.com/tfarrenkopf/reaper-guitar-practice/releases/latest/download/index.xml
    ```
 
 3. Choose **Extensions > ReaPack > Browse packages**, search for Reaper Guitar Practice, right-click it, choose **Install**, and
@@ -116,7 +116,7 @@ No songs come with it: the Library starts empty and is for your own Guitar Pro f
 
 ### Without ReaPack
 
-1. Download [Reaper-Guitar-Practice.zip](https://github.com/tfarrenkopf/reaper-practice/releases/latest/download/Reaper-Guitar-Practice.zip)
+1. Download [Reaper-Guitar-Practice.zip](https://github.com/tfarrenkopf/reaper-guitar-practice/releases/latest/download/Reaper-Guitar-Practice.zip)
    and unpack it somewhere permanent, such as Documents.
 2. In REAPER, choose **Actions > Show action list > New action > Load ReaScript**, pick `Reaper Guitar Practice.lua` in that folder,
    and run it.

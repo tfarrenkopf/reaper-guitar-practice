@@ -225,7 +225,7 @@ publishes any version that has no release yet. The index points at the files und
 
 ReaPack installs to `Scripts/Reaper Guitar Practice/Reaper Practice/` in REAPER's resource folder. It only replaces and removes files
 from the index, so `Projects/` next to them stays. The names in `release.py` decide that folder: changing one would leave players'
-projects behind. The repo has to be public for either way of installing to work.
+projects behind. If the repo gets another name, change its address in `release.py` and `README.md` and release again. The repo has to be public for either way of installing to work.
 
 ## Checking a change
 
