@@ -1,0 +1,21 @@
+# Test tools for Practice Coach
+
+These run the coach outside REAPER, against a stand-in for its script functions. Passing here does not prove that it works in REAPER.
+
+From the top of the repo, run `tools/test/run.sh "Reaper Practice" COMMAND`. For a quick check that needs only Lua, use `lua5.4 tools/check.lua`. The run works on a copy in `/tmp/pc-test` (change it with `PC_TMP`). `WW` and `HH` set the window size, 1600 x 1000 if not given. It needs `lua5.4`, or gcc with `liblua5.4.so.0`. Pictures also need Python 3, Pillow and the Liberation Sans or DejaVu Sans font.
+
+| Command | File | What it checks |
+|---|---|---|
+| `levels` | `check_levels.lua` | Level data: bar and "why" counts, backing, scale notes. Look for `bad 0`. |
+| `engraving` | `check_engraving.lua` | Notation rules in every bar and Notes mode. Look for `bad 0`. |
+| `all` | `run_all_levels.lua` | Clicks through all 24 levels and plays each part. Ends with `ALL OK 24`. Takes about 3 minutes. Also try 660x430, 1080x720 and 3440x1360. |
+| `tabview` | `check_tabview.lua` | Opens each level's guide in the bundled Guitar Tab View. Look for `fallbacks 0`. |
+| `shots` | `shots.lua`, `render.py` | Saves pictures of the screens as PNG files. |
+| `zip` | `run.sh` | Writes `Reaper Practice.zip` to the current folder. |
+
+Other files:
+
+- `fake_reaper.lua` is the stand-in. An API function it doesn't know raises an error, so add new ones there.
+- `luahost.c` is a tiny Lua runner, used only when `lua5.4` is missing.
+- `make_glyphs.py` rebuilds `coach/glyphs.png` and `glyphs.lua`: `PC_SRC="path/to/Reaper Practice" python3 make_glyphs.py Bravura.otf`. Get `Bravura.otf` from github.com/steinbergmedia/bravura (SIL Open Font License).
+- `listen_synth.c` is a hand port of the two JSFX synths to C for listening checks. It can drift from the JSFX. Build with `gcc listen_synth.c -o listen_synth -lm`. Arguments: mode (0 guitar, 1 bass, 2 drums), drive, volume in dB, events file (`seconds note velocity` per line, velocity 0 is note off), length in seconds, output file (raw 32-bit float, mono, 48 kHz).
