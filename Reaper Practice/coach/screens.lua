@@ -540,7 +540,7 @@ function X.draw()
   local s = ui.screen
   if s == "title" then title() elseif s == "map" then map() elseif s == "trophies" then trophies()
   elseif s == "options" then options() elseif s == "help" then help()
-  elseif s == "songs" or s == "import" or s == "song" then E.songs.draw(s)
+  elseif s == "songs" or s == "import" or s == "song" or s == "songinfo" then E.songs.draw(s)
   else
     stage(cur)
     if st.result then result(cur) end
@@ -567,7 +567,7 @@ end
 
 function X.key(ch)
   local s, cur = ui.screen, E.cur()
-  if s == "songs" or s == "import" or s == "song" then E.songs.key(ch) return end
+  if s == "songs" or s == "import" or s == "song" or s == "songinfo" then E.songs.key(ch) return end
   if ch == 27 then
     if st.result and s == "stage" then st.result = nil
     elseif s == "stage" then if E.playing() then E.stop() end pointAt(cur.workout) go("map")

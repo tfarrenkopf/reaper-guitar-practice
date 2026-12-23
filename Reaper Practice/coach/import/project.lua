@@ -4,6 +4,7 @@
 return function(T, L)
 local r = reaper
 local P = {}
+local X = dofile(debug.getinfo(1, "S").source:match("^@(.*[/\\])").."dexed.lua")
 local floor, max, min = math.floor, math.max, math.min
 
 -- The kinds of sound pc_song.jsfx can make, in the order of its slider1, and how loud each starts.
@@ -23,6 +24,116 @@ function P.kindOf(p)
   return 4
 end
 function P.instrument(t) return t.drums and "Drum kit" or L.programs[t.program] or "Program "..t.program end
+
+---------------------------------------------------------------- the synths
+
+-- Drums play through MT Power Drum Kit, everything else through Dexed. A synth that is not
+-- installed leaves its tracks on the small built-in sounds.
+P.synths = {dexed={title="Dexed", word="dexed", filter="pc_dexed.jsfx"},
+  kit={title="MT Power Drum Kit", word="powerdrumkit", filter="pc_mtkit.jsfx"}}
+local function squash(s) return (s:lower():gsub("[^%w]", "")) end
+
+local found = {}
+local function find(s)                                    -- the synth's name in REAPER's list of effects
+  if found[s] ~= nil then return found[s] end
+  found[s] = false
+  if not r.APIExists("EnumInstalledFX") then return false end
+  local best, i = 0, 0
+  while true do
+    local ok, name = r.EnumInstalledFX(i)
+    if not ok then break end
+    local kind = name:match("^(%w+):")
+    local rank = ({VST3i=4, VST3=4, VSTi=3, VST=3, CLAPi=2, CLAP=2, AUi=1, AU=1})[kind or ""] or 0
+    if rank > best and squash(name:gsub("^%w+:", "")):find(s.word, 1, true) then best, found[s] = rank, name end
+    i = i+1
+  end
+  return found[s]
+end
+function P.lookAgain() found = {} end                      -- a synth may have been installed since
+local function has(tr, s)                                 -- the synth's place on a track
+  for i = 0, r.TrackFX_GetCount(tr)-1 do
+    local _, name = r.TrackFX_GetFXName(tr, i, "")
+    if not name:find("^JS") and not name:find("Practice Coach", 1, true) and squash(name):find(s.word, 1, true) then return i end
+  end
+end
+local function synthOf(t) return t.drums and P.synths.kit or P.synths.dexed end
+
+-- The program that plays most of a track's notes. Dexed keeps one sound for the whole track.
+local function mainProgram(t)
+  if #t.programs == 0 then return t.program end
+  local count, best = {}, t.program
+  for _, n in ipairs(t.notes) do
+    local p = t.program
+    for _, c in ipairs(t.programs) do if c.qn <= n.qn+1e-6 then p = c.program end end
+    count[p] = (count[p] or 0)+1
+    if count[p] > (count[best] or 0) then best = p end
+  end
+  return best
+end
+
+-- Puts a track's synth on it, behind the small effect that fits the song's MIDI to it.
+local function addSynth(tr, t)
+  local s = synthOf(t)
+  local name = find(s)
+  if not name then return false end
+  local before = r.TrackFX_GetCount(tr)
+  local ok = T.addSound(tr, s.filter)
+  if ok then
+    -- The list shows "VST3i: Name (Maker) (16 out)". Try that, then less and less of it.
+    local short = name:gsub("^%w+: *", "")
+    local fx = -1
+    for _, try in ipairs({name, short, (short:gsub(" *%(%d+ out%)$", "")), (short:gsub(" *%(.*$", ""))}) do
+      if fx < 0 then fx = r.TrackFX_AddByName(tr, try, false, -1) end
+    end
+    if fx >= 0 then
+      r.TrackFX_Show(tr, fx, 2)
+      r.TrackFX_Show(tr, fx, 0)
+      if s == P.synths.kit or X.load(tr, fx, X.kindOf(mainProgram(t))) > 100 then return true end
+    end
+  end
+  for i = r.TrackFX_GetCount(tr)-1, before, -1 do r.TrackFX_Delete(tr, i) end
+  return false
+end
+
+-- Which synths an imported song would use, and which of those REAPER doesn't have.
+function P.missing(song)
+  local out, seen = {}, {}
+  for _, t in ipairs(song.tracks) do
+    local s = synthOf(t)
+    if not seen[s] and not find(s) then out[#out+1] = s.title end
+    seen[s] = true
+  end
+  return out
+end
+-- Whether some track of an open song still plays through a built-in sound that a synth can replace.
+local function builtIn(tr)
+  local list = {}
+  for i = 0, r.TrackFX_GetCount(tr)-1 do
+    local _, name = r.TrackFX_GetFXName(tr, i, "")
+    if name:find("Practice Coach", 1, true) or name:find("pc_", 1, true) then list[#list+1] = i end
+  end
+  return list
+end
+function P.canSwitch(song, tracks)
+  for i, t in ipairs(song.tracks) do
+    local tr = tracks[i]
+    if tr and #builtIn(tr) > 0 and not has(tr, synthOf(t)) and find(synthOf(t)) then return true end
+  end
+  return false
+end
+-- Moves an open song from the built-in sounds to the synths. Notes, takes and other effects stay.
+function P.switch(song, tracks)
+  local n = 0
+  for i, t in ipairs(song.tracks) do
+    local tr = tracks[i]
+    local old = tr and not has(tr, synthOf(t)) and builtIn(tr) or {}
+    if #old > 0 and addSynth(tr, t) then
+      for k = #old, 1, -1 do r.TrackFX_Delete(tr, old[k]) end
+      n = n+1
+    end
+  end
+  return n
+end
 
 local families = {
   {"guitar", "Guitars", {220,120,70}}, {"bass", "Basses", {120,90,170}}, {"drums", "Drums", {130,130,130}},
@@ -130,7 +241,7 @@ local function writeTrack(proj, take, song, t, count)
   end
 end
 
--- Fills an empty project. Returns false when a sound did not load.
+-- Fills an empty project. Returns false when a built-in sound did not load.
 function P.build(proj, song)
   local complete = true
   local map, count = P.tempoMap(song)
@@ -166,13 +277,13 @@ function P.build(proj, song)
       r.SetMediaTrackInfo_Value(tr, "D_VOL", min(1.6, max(0, (t.volume or 0.8)/0.8)))
       r.SetMediaTrackInfo_Value(tr, "D_PAN", t.pan)
       if t.mute then r.SetMediaTrackInfo_Value(tr, "B_MUTE", 1) end
-      local ok
+      local ok = addSynth(tr, t)
       if t.drums then
-        ok = T.addSound(tr, "pc_drums.jsfx")
+        ok = ok or T.addSound(tr, "pc_drums.jsfx")
         for pitch, name in pairs(L.drumNames) do r.SetTrackMIDINoteNameEx(proj, tr, pitch, -1, name) end
       else
         local kind = P.kindOf(t.program)
-        ok = T.addSound(tr, P.soundFile(kind), {[2]=P.kinds[kind][3]})
+        ok = ok or T.addSound(tr, P.soundFile(kind), {[2]=P.kinds[kind][3]})
       end
       if not ok then complete = false end
       local _, tk = T.addItem(proj, tr, total,

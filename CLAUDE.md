@@ -18,6 +18,7 @@ session, so say plainly what was and wasn't seen in REAPER.
 - Every level is open from the start. Star 1 is for playing the piece to the end, stars 2 and 3 are clean passes at the goal tempo.
 - The player judges clean passes. The game does not listen to the guitar. Early/late timing feedback is an idea only: ask first.
 - Imported songs (Guitar Pro) are played from the Songs screen. They earn no XP. Never commit someone's Guitar Pro file.
+- Imported songs play through Dexed, and their drums through MT Power Drum Kit. Built-in sounds are only the fallback.
 - Everything happens in one window. Guitar Tab View is only the note editor.
 - Don't read or copy code from A-intheCode/ReaperNotator. Its licence bars that.
 

@@ -1,11 +1,11 @@
 -- @description Practice Coach
--- @version 2.1.0
+-- @version 2.2.0
 -- @about
 --   Play-along guitar workouts in C standard, as a game in one window. Builds a
 --   REAPER project for each level, then shows the music, the neck and the reason
 --   for each part. It also imports Guitar Pro songs.
 local r = reaper
-local VERSION = "2.1.0"
+local VERSION = "2.2.0"
 local TITLE = "Practice Coach"
 local EXT = "PracticeCoach"
 local here = debug.getinfo(1, "S").source:match("^@(.*[/\\])") or ""
@@ -45,7 +45,7 @@ local function installSounds()
     end
     return true
   end
-  for _, name in ipairs({"pc_guitar.jsfx", "pc_bass.jsfx", "pc_drums.jsfx"}) do
+  for _, name in ipairs({"pc_guitar.jsfx", "pc_bass.jsfx", "pc_drums.jsfx", "pc_dexed.jsfx", "pc_mtkit.jsfx"}) do
     local ok, err = install(name, name)
     if not ok then return false, err end
   end
@@ -502,7 +502,7 @@ st.view = saved("view", "stage")
 local KEYS = {up=30064, down=1685026670, left=1818584692, right=1919379572}
 local lastTime = r.time_precise()
 local function frame()
-  local ch = gfx.getchar()
+  local ch, letter = gfx.getchar()
   if ch < 0 then return end
   local now = r.time_precise()
   local dt = math.min(0.25, now-lastTime)
@@ -523,6 +523,7 @@ local function frame()
       ui.lastClick, ui.lastAt, K.focus = b.id, now, b.id
       if again then b.twice() else b.go() end
     end
+  elseif ch > 0 and songs.type(ch, letter) then           -- typing in a text field
   elseif ch > 0 then
     if ch == KEYS.up then K.keys = true K.move(0, -1)
     elseif ch == KEYS.down then K.keys = true K.move(0, 1)
