@@ -10,7 +10,7 @@ There are 24 metal-flavoured levels in C standard (C F Bb Eb G C), in three work
 | The Storm Spire | Lead | C minor pentatonic, blues, natural minor and Phrygian, bends and phrasing |
 
 Every level shows standard notation, tab, the fretboard, chord boxes and a line on why each part is there.
-A band plays along, through Dexed and MT Power Drum Kit or small built-in synths. Current version: 2.7.0.
+A band plays along, through Dexed and MT Power Drum Kit or small built-in synths. Current version: 2.8.0.
 
 Playing in another tuning? Set it under Options. Imported songs and the levels are then moved in pitch until their frets fit your
 guitar. **Pitch** moves the band up or down while it plays.
@@ -26,24 +26,24 @@ You need REAPER. It was built and tried on REAPER 7.86 for Windows, and needs no
 2. In REAPER, choose **Actions > Show action list > New action > Load ReaScript** and pick
    `Reaper Practice/Reaper Guitar Practice.lua`. Then run it.
 3. Optional: right-click an empty spot on the main toolbar, choose **Customize toolbar > Add**, and pick Reaper Guitar Practice.
-4. Choose **Pick a lesson**. The first time you open a level, it builds a REAPER project in `Reaper Practice/Projects/`
+4. Choose **Pick a level**. The first time you open a level, it builds a REAPER project in `Reaper Practice/Projects/`
    and copies its sound files into REAPER's `Effects/PracticeCoach` folder.
 
 Controls, reading the music and guitar input are explained in [START HERE.txt](Reaper%20Practice/START%20HERE.txt).
 
 ### Importing songs
 
-Choose **Library > One file**, or drop a Guitar Pro file on the window. The next screen has the song's name and description, which
+Choose **Song library > One song**, or drop a Guitar Pro file on the window. The next screen has the song's name and description, which
 you can change, and lists its tracks with their instruments,
 MIDI channels and tunings. Pick the one you want to practice, choose between your own tuning and the original pitch,
-and press **Build it**. The song and a copy of the file are kept in `Reaper Practice/Projects/Songs/`.
+and press **Add and open**. The song and a copy of the file are kept in `Reaper Practice/Projects/Songs/`.
 
-**Library > Folder** lets you pick any folder on the computer. It, or dropping a folder on the window, brings in every Guitar Pro file in it and its subfolders. The originals
+**Song library > Whole folder** lets you pick any folder on the computer. It, or dropping a folder on the window, brings in every Guitar Pro file in it and its subfolders. The originals
 stay as they are. Copies of the same music come in once, also when they are saved in another format. Each song gets a name and
 a description from its folders and its music: artist, album, style, tempo, length, tuning, instruments and techniques. Its
 REAPER project is built the first time you open it.
 
-An import can be paused. **Imports** lists what is not finished, to continue with any of them, and the files that did not come
+An import can be paused. **Import status** lists what is not finished, to continue with any of them, and the files that did not come
 in, with the reason. A damaged or half-downloaded file never becomes a song. It can be tried again.
 
 The Library has a search and a star on every song. Songs with a star are listed first, under Favorites.

@@ -14,6 +14,7 @@ From the top of the repo, run `tools/test/run.sh "Reaper Practice" COMMAND`. For
 | `switch` | `run_switch.lua` | Builds every level without the plugins, then reopens it with them: tracks move over once, and other effects, recordings and unsaved work are left alone. |
 | `library FOLDER` | `run_library.lua`, `render.py` | Picks and imports a whole folder of Guitar Pro files, pauses and continues, imports it again, tries broken files, picks a favorite, searches, and opens a song. Ends with `ALL OK` and the number of songs. |
 | `record` | `run_record.lua`, `render.py` | Records on My guitar, on a track of the player's own and on a new one, and checks which tracks are armed. Set `PC_SONG` to a Guitar Pro file to try a song too. |
+| `screens [FILE]` | `run_screens.lua`, `render.py` | Takes a picture of every screen, and checks on each that no button is cut off, covered or too small for its words. Run it with `WW=640 HH=420` too. |
 | `pitch [FILE]` | `run_pitch.lua`, `render.py` | Sets the tuning, moves levels and a song up and down while they play, and compares every note, string and chord name |
 | `rename` | `run_rename.lua` | Opens the app by its old name and checks the toolbar button. |
 | `crash FOLDER` | `run_crash.lua` | Imports a small folder again and again, with a crash at every write, and checks the library after each restart. |

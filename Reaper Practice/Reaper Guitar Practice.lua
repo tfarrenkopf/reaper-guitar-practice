@@ -1,11 +1,11 @@
 -- @description Reaper Guitar Practice
--- @version 2.7.0
+-- @version 2.8.0
 -- @about
 --   Play-along guitar workouts in C standard, as a game in one window. Builds a
 --   REAPER project for each level, then shows the music, the neck and the reason
 --   for each part. It also imports Guitar Pro songs.
 local r = reaper
-local VERSION = "2.7.0"
+local VERSION = "2.8.0"
 local TITLE = "Reaper Guitar Practice"
 local EXT = "PracticeCoach"                               -- the old name: progress and projects are kept under it
 local here = debug.getinfo(1, "S").source:match("^@(.*[/\\])") or ""
@@ -261,12 +261,12 @@ local function openWorkout(w)
   r.UpdateArrange()
   if not ran then
     r.ShowConsoleMsg("Reaper Guitar Practice could not build the project:\n"..tostring(result).."\n")
-    say("Something went wrong. See the console window.")
+    say("This level could not be made. REAPER's console window has the details.")
     return
   end
   local without = songs.missingForLevels()
   if #without == 0 then r.SetProjExtState(proj, EXT, "synths", "2")
-  else say("REAPER doesn't have "..table.concat(without, " or ")..", so those tracks use the built-in sounds.") end
+  else say("REAPER doesn't have "..table.concat(without, " or ")..", so simpler built-in sounds are used.") end
   r.Main_SaveProjectEx(proj, path, 8)      -- 8: the tab becomes this file
   if not result then
     say("The band sounds did not load. Restart REAPER, delete Projects/"..w.file..".rpp, and open it again.")
@@ -382,10 +382,10 @@ end
 local function cleanPass()
   local w = cur.workout
   if bpm() < w.target-0.5 then
-    say("Clean passes count at "..w.target.." BPM. You are at "..string.format("%.0f", bpm())..".")
+    say("A clean run counts at "..w.target.." BPM. You are at "..string.format("%.0f", bpm())..".")
     return
   end
-  if cur.clean >= 2 then say("You already have both clean passes here.") return end
+  if cur.clean >= 2 then say("You already have both clean runs here.") return end
   cur.clean = cur.clean+1
   r.SetProjExtState(cur.project, EXT, "clean", tostring(cur.clean))
   r.MarkProjectDirty(cur.project)
@@ -393,7 +393,7 @@ local function cleanPass()
   if cur.clean == 2 then
     if playing() then stop() end
     st.result, ui.status = {clear=true}, nil
-  else say("One clean pass. Do it once more in a row.") end
+  else say("One clean run. Do it once more in a row.") end
 end
 
 local function guideOn(sec, qn)
@@ -417,7 +417,7 @@ local function sendTake()
     local shared = math.min(b, to)-math.max(a, from)
     if take and not r.TakeIsMIDI(take) and shared >= most then best, most = {take=take, a=a, b=b}, shared end
   end
-  if not best then say("No recording of the piece found. Pick Piece, press Record, and play it through.") return end
+  if not best then say("There is no recording of the Piece yet. Pick Piece, press Record, and play it through.") return end
   local file = r.GetMediaSourceFileName(r.GetMediaItemTake_Source(best.take), "")
   local rate = r.GetMediaItemTakeInfo_Value(best.take, "D_PLAYRATE")
   local _, saved = r.GetProjExtState(proj, EXT, "takebpm")
@@ -426,13 +426,13 @@ local function sendTake()
   local offset = r.GetMediaItemTakeInfo_Value(best.take, "D_STARTOFFS")+math.max(0, from-best.a)*rate
   r.SetExtState(EXT, "take", string.format("%.4f|%.6f|%.6f|%.6f|%s", tempo, late*rate, offset, most*rate, file), true)
   r.SetExtState(EXT, "takepitch", tostring(songs.pitch()), true)
-  say("Your take is ready. Open Lead level 8 and press Use my rhythm take.")
+  say("Sent. Now open Lead level 8, then Options, and press Use it here.")
 end
 
 local function useTake()
   local tempo, late, offset, length, file = r.GetExtState(EXT, "take"):match("^([^|]+)|([^|]+)|([^|]+)|([^|]+)|(.+)$")
   if not file or not r.file_exists(file) then
-    say("No take yet. Record the piece in Rhythm level 8, then press Send my take to Lead 8.") return
+    say("Nothing sent yet. Record the Piece in Rhythm level 8, then press Send to Lead 8 in Options.") return
   end
   if playing() then stop() end
   local proj, sec = cur.project, cur.workout.sections[#cur.workout.sections]
@@ -451,7 +451,7 @@ local function useTake()
   r.SetMediaItemInfo_Value(item, "C_BEATATTACHMODE", 1)    -- stretch with the tempo
   r.Main_OnCommand(40047, 0)                               -- build any missing peaks
   r.UpdateArrange()
-  say("Your own rhythm guitar now backs the piece, at "..string.format("%.0f", tonumber(tempo)).." BPM.")
+  say("Your own rhythm guitar now plays in the Piece, at "..string.format("%.0f", tonumber(tempo)).." BPM.")
 end
 
 local function follow()
@@ -467,7 +467,7 @@ local function follow()
       if sec.ramp and st.ramp and bpm() < cur.workout.target then
         local faster = math.min(cur.workout.target, bpm()+5)
         setTempo(faster)
-        say("Tempo up to "..string.format("%.0f", faster).." BPM")
+        say("Faster: "..string.format("%.0f", faster).." BPM")
         G.faster(cur.workout, faster >= cur.workout.target)
       end
     end
@@ -503,7 +503,7 @@ local function openEditor()
   local path = here.."Guitar Tab View"..sep.."Guitar Tab View.lua"
   local id = r.AddRemoveReaScript(true, 0, path, true)
   if id and id > 0 then r.Main_OnCommand(id, 0) if cur.workout then selectView() elseif cur.song then songs.selectPart() end
-  else say("Could not load the note editor. Load it from the Actions list instead.") end
+  else say("The note editor did not open. You can also start Guitar Tab View from REAPER's action list.") end
 end
 
 E = {M=M, S=S, G=G, K=K, page=page, st=st, ui=ui, EXT=EXT, say=say, cur=function() return cur end,

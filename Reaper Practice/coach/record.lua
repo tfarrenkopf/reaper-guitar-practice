@@ -95,8 +95,8 @@ function R.draw()
   local cur = E.cur()
   if not cur.workout and not cur.song then ui.screen, K.focus = "title", nil return end
   K.scene(0, 0, 0, K.w, K.h, 360, 0.55)
-  K.button("< Back", 10, 10, R.close, {id="back"})
-  K.text("RECORD AND PLAY", K.w/2, 16, "gold", "big", "center")
+  K.button("Back", 10, 10, R.close, {id="back", sign="back"})
+  K.text("RECORD YOURSELF", K.w/2, 16, "gold", "big", "center")
   local pw = min(560, K.w-20)
   local x, y = floor((K.w-pw)/2), 44
   local tr = R.track()
@@ -105,11 +105,11 @@ function R.draw()
   local pages = max(1, math.ceil(#list/rows))
   page = max(1, min(pages, page or 1))
   K.panel(x, y, pw, rows*25+128, "gold")
-  K.text("Record your guitar on", x+16, y+12, "gold")
+  K.text("Pick the track to record on", x+16, y+12, "gold")
   if pages > 1 then
-    K.button("<", x+pw-104, y+8, function() page = page-1 end, {id="earlier", off=page == 1})
+    K.button("", x+pw-104, y+8, function() page = page-1 end, {id="earlier", sign="previous", off=page == 1})
     K.text(page.."/"..pages, x+pw-62, y+13, "quiet", nil, "center")
-    K.button(">", x+pw-40, y+8, function() page = page+1 end, {id="later", off=page == pages})
+    K.button("", x+pw-40, y+8, function() page = page+1 end, {id="later", sign="next", off=page == pages})
   end
   y = y+30
   for i = 1, rows do
@@ -121,16 +121,16 @@ function R.draw()
     end
     y = y+25
   end
-  K.button("New track", x+16, y, R.add, {w=90, h=21, id="newtrack"})
+  K.button("New track", x+16, y, R.add, {w=104, h=21, id="newtrack", sign="add"})
   if tr then
     local input = r.GetMediaTrackInfo_Value(tr, "I_RECINPUT")
-    K.button("Input: "..(input >= 0 and input < 512 and string.format("%d", input+1) or input >= 1024 and input < 2048 and "stereo" or "none"),
-      x+112, y, function() r.SetMediaTrackInfo_Value(tr, "I_RECINPUT", input == 0 and 1 or 0) end, {w=96, h=21, id="input"})
+    K.button("Guitar input: "..(input >= 0 and input < 512 and string.format("%d", input+1) or input >= 1024 and input < 2048 and "stereo" or "none"),
+      x+126, y, function() r.SetMediaTrackInfo_Value(tr, "I_RECINPUT", input == 0 and 1 or 0) end, {w=130, h=21, id="input"})
   end
   y = y+34
-  K.text("It plays from the count-in and stops at the end of this part.", x+16, y, "bone")
+  K.text("The band counts you in, and it stops by itself at the end of this section.", x+16, y, "bone")
   y = y+20
-  K.button("Record and play", x+pw/2-80, y, function() R.close(); (E.cur().song and E.songs.record or E.record)() end, {w=160, h=24, on=true, color="red", id="recordplay"})
+  K.button("Start recording", x+pw/2-80, y, function() R.close(); (E.cur().song and E.songs.record or E.record)() end, {w=160, h=24, on=true, color="red", id="recordplay", sign="record"})
   if not K.focus then K.focus = "recordplay" end
 end
 

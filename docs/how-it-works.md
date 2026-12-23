@@ -31,6 +31,7 @@ Everything the player needs is in `Reaper Practice/`.
 | `coach/import/project.lua` | Lays the song out as a REAPER project |
 | `coach/import/bake.lua` | Fits a track's MIDI to Dexed or MT Power Drum Kit, and moves its pitch |
 | `coach/import/dexed.lua` | Dexed sounds, one for each kind of instrument |
+| `coach/signs.lua` | The small signs on buttons, as text you can edit |
 | `coach/pixel.lua` | Pixel art, pixel type, panels, buttons |
 | `coach/neck.lua` | Fretboard and chord boxes |
 | `coach/progress.lua` | XP, ranks, stars, medals, day streak |
@@ -39,7 +40,7 @@ Everything the player needs is in `Reaper Practice/`.
 | `coach/pc_guitar.jsfx`, `pc_bass.jsfx`, `pc_drums.jsfx` | The band's sounds |
 | `coach/pc_song.jsfx` | The sounds of imported songs without those plugins, eight kinds in one file |
 | `coach/staff.lua` | Puts our engraving inside Guitar Tab View |
-| `Guitar Tab View/` | Third-party note editor, opened from More > Note editor. Its staff drawing is changed |
+| `Guitar Tab View/` | Third-party note editor, opened from Options > Note editor. Its staff drawing is changed |
 
 ## Writing a level
 
@@ -134,7 +135,7 @@ REAPER may have the project open.
 Importing a folder works in small steps from the frame loop (`B.work` in `library.lua`) and waits while something plays.
 
 - `folders to import.txt` has a line for each import with its state. One without a state goes on by itself the first time the
-  Library is opened, so an import survives closing the window or a crash. A paused one waits for the player, under Imports.
+  Library is opened, so an import survives closing the window or a crash. A paused one waits for the player, under Import status.
 - `imported files.txt` holds every file that was looked at, so the same folder can be imported again for what is new. A file that
   didn't come in has the reason in the last field, and gets another try with every import of its folder.
 - Files are looked for and brought in by turns. A file that fails is tried once more at the end of the import.
@@ -168,6 +169,17 @@ Not carried over: lyrics, turns, mordents and rasgueados, effect settings and am
 Pro 8 files. Drums and tracks without frets play, but have no sheet music. Only the upper staff of a two-staff track is drawn.
 
 Speed is REAPER's play rate, because a song can have many tempo markers. Playing songs adds to the time played, never to XP.
+
+## Words and signs on screen
+
+One word for one thing, in plain language:
+
+- **Level**: one of the 24. **Section**: Recall, Learn, Build, Piece, or a stretch of a song. **Part**: the instrument you play in a song.
+- **Guide**: the band plays your part too, in levels and songs alike. **Clean run**: played without slips. **Goal**: the tempo to reach.
+- **Pitch** moves the band. **Tuning** is how the player's guitar is tuned. **Import** is the only word for bringing songs in.
+
+A sign from `signs.lua` always means the same thing. Buttons that go somewhere or start something have one, with words beside it.
+Settings that switch on a click have words only, and most say what they did in the bar at the bottom.
 
 ## Saved data
 

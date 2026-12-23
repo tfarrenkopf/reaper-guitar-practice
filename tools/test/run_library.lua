@@ -29,7 +29,7 @@ for name in io.popen('find "'..(FOLDER:match("^(.+)/[^/]+$") or "/")..'" -mindep
 table.sort(names, function(a, b) return a:lower() < b:lower() end)
 local row
 for i, name in ipairs(names) do if name == FOLDER:match("[^/]+$") then row = i end end
-while not has("folder"..row) do row = row-23 press("later") S() assert(row > 0) end
+while not has("folder"..row) do row = row-math.max(1, (K.h-106-44)//25) press("later") S() assert(row > 0) end
 press("folder"..row) S() shot("library_picked")
 press("importfolder") S()
 assert(has("pause"), "the import did not start")

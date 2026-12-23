@@ -53,7 +53,7 @@ end
 
 function X.draw()
   K.scene(0, 0, 0, K.w, K.h, 360, 0.55)
-  K.button("< Back", 10, 10, X.close, {id="back"})
+  K.button("Back", 10, 10, X.close, {id="back", sign="back"})
   K.text("YOUR TUNING", K.w/2, 16, "gold", "big", "center")
   local pw = min(560, K.w-20)
   local x, y = floor((K.w-pw)/2), 44
@@ -81,9 +81,9 @@ function X.draw()
     K.button("-", mid-13, y+44, function() by(-1) end, {w=26, id="down"..s})
   end
   y = y+76
-  K.wrap("Imported songs are moved in pitch until their frets fit this tuning. So are the levels, which stay written in C standard.",
+  K.wrap("The band goes up or down to match this tuning, in songs you import and in the levels. The sheet music of the levels stays in C standard.",
     x+16, y, pw-32, "bone", 2)
-  K.button("Done", x+pw/2-60, y+36, X.close, {w=120, h=24, on=true, color="gold", id="tuned"})
+  K.button("Done", x+pw/2-60, y+36, X.close, {w=120, h=24, on=true, color="gold", id="tuned", sign="check"})
   if not K.focus then K.focus = "tuned" end
 end
 

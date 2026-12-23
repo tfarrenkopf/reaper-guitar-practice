@@ -189,9 +189,18 @@ api.GetSetMediaTrackInfo_String=function(t,k,v,set) if k=="GUID" then return tru
 realdo(SRC.."/"..(OLD and "Practice Coach.lua" or "Reaper Guitar Practice.lua"))
 EXIT=function() ex() end
 
+-- On every picture: all buttons lie inside the window, none covers another, and their words fit.
 local labels={}
+function layout(file)
+ local n=file:match("sh_(.*)%.txt") or file
+ for i,b in ipairs(K.buttons) do
+  assert(b.x>=-0.5 and b.y>=-0.5 and b.x+b.w<=K.w+.5 and b.y+b.h<=K.h+.5,n..": off screen "..b.id.." "..b.x.."+"..b.w.." of "..K.w)
+  for j=i+1,#K.buttons do local c=K.buttons[j] assert(b.x+b.w<=c.x or c.x+c.w<=b.x or b.y+b.h<=c.y or c.y+c.h<=b.y,n..": "..b.id.." covers "..c.id) end end
+end
+local button=K.button
+K.button=function(l,x,y,go,o) if LAYOUT and o and o.w then local need=K.measure(l)+(o.sign and (l=="" and 10 or 14) or 0) assert(need+4<=o.w,"words too long for "..(o.id or l)..": "..l.." "..need.." in "..o.w) end return button(l,x,y,go,o) end
 local function step(dtq,file) clock=clock+0.03 if curp.play and dtq then curp.pos=curp.pos+dtq if curp.rep==1 and curp.pos>=curp.loop[2] and curp.pos-dtq<curp.loop[2] then curp.pos=curp.loop[1]+curp.pos-curp.loop[2] end end
- if file then out=io.open(file,"w") end fr() if out then out:close() out=nil end end
+ if file then out=io.open(file,"w") LAYOUT=file end fr() if out then out:close() out=nil LAYOUT=nil layout(file) end end
 local U=function() return K.u end
 function press(id) step()
  for _,b in ipairs(K.buttons) do if b.id==id then

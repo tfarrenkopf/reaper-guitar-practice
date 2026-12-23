@@ -74,7 +74,7 @@ end
 B = dofile(here.."library.lua")(ROOT, L, {here=here, sep=sep, plain=plain, tidy=tidy, folderName=folderName})
 local function writeInfo(folder, info)
   if B.put(folder, {title=info.title, about=info.about}) then return true end
-  E.say("Could not write to the library's list.")
+  E.say("The library could not be saved. Check that its folder can be written to.")
   return false
 end
 local function tellProject(proj, info)                    -- REAPER's own title and notes
@@ -202,7 +202,7 @@ function U.switch(done)
   P.fit(cur)
   if stayed == 0 and #P.missingFor(cur) == 0 then r.SetProjExtState(proj, EXT, "synths", "2") end
   r.Undo_EndBlock2(proj, "Reaper Guitar Practice: play through Dexed and MT Power Drum Kit", -1)
-  if moved == 0 and not fits then E.say("The synths did not load. Restart REAPER and try again.") return end
+  if moved == 0 and not fits then E.say("Dexed or MT Power Drum Kit did not load. Restart REAPER and try again.") return end
   r.MarkProjectDirty(proj)
   if clean then                                           -- with a copy of the file as it was
     local keep = path..(moved > 0 and "-before-synths" or "-before-one-effect")
@@ -211,8 +211,8 @@ function U.switch(done)
     if f then f:write(data) f:close() end
     r.Main_SaveProject(proj, false)
   end
-  E.say((moved > 0 and "This now plays through Dexed and MT Power Drum Kit." or "Dexed and MT Power Drum Kit are now the only effect on their tracks.")
-    ..(clean and "" or " Save the project in REAPER to keep it."))
+  E.say((moved > 0 and "This now plays through Dexed and MT Power Drum Kit." or "This project was updated: one effect on each track.")
+    ..(clean and "" or " Save the project in REAPER to keep this."))
 end
 
 -- Runs on every frame. Projects made before the synths came move over once, when they are open
@@ -257,7 +257,7 @@ local function present(file, data, song)
   if not ok then
     r.ShowConsoleMsg("Reaper Guitar Practice could not read "..file..":\n"..tostring(trouble).."\n")
     pending = nil
-    E.say("Something in this file could not be read. See the console window.")
+    E.say("This file could not be read. REAPER's console window has the details.")
     return
   end
   pending.info = song and {title=song.title, about=song.about}
@@ -288,7 +288,7 @@ end
 function U.drop(paths)
   if #paths == 1 and not B.isFolder(paths[1]) then U.offer(paths[1]) return end
   for _, path in ipairs(paths) do
-    if not B.isFolder(path) then E.say("Drop one file, or a folder of files.") return end
+    if not B.isFolder(path) then E.say("Drop one song at a time, or a whole folder.") return end
   end
   if E.cur().project and E.playing() then E.stop() end
   U.enterList()
@@ -302,12 +302,12 @@ function U.work()
   if not done then return end
   found = nil
   local function n(count, one, many) return count == 1 and "1 "..one or count.." "..many end
-  local text = n(done.added, "song is", "songs are").." new in the library."
-  if done.copies > 0 then text = text.." "..n(done.copies, "file was a copy", "files were copies").." of a song already here." end
-  if done.failed > 0 then text = text.." "..n(done.failed, "file", "files").." did not come in. Imports has the reasons." end
+  local text = done.added == 0 and "No new songs." or n(done.added, "new song", "new songs").." in the library."
+  if done.copies > 0 then text = text.." "..n(done.copies, "copy was", "copies were").." skipped." end
+  if done.failed > 0 then text = text.." "..n(done.failed, "file", "files").." could not be imported. Import status says why." end
   if done.other > 0 then text = text.." "..n(done.other, "Power Tab file was", "Power Tab files were").." left out." end
   if #done.missing > 0 then text = text.." This folder is empty or can't be reached: "..plain(done.missing[1]) end
-  if done.broken then text = "Could not write to "..plain(ROOT)..". The import stopped." end
+  if done.broken then text = "Can't save in "..plain(ROOT)..". The import stopped." end
   U.report = text
 end
 
@@ -339,7 +339,7 @@ local function build()
           if writeInfo(folder, info) and U.open(folder) then
             tellProject(r.EnumProjects(-1, ""), info)
             asked = p.shift
-            E.say("You imported this song before, so your own copy is open.")
+            E.say("You already had this song, so your copy is open.")
           end
           pending = nil
           return
@@ -355,7 +355,7 @@ local function build()
   if not name then
     local base = folderName(info.title..((p.song.artist or "") ~= "" and " - "..p.song.artist or ""))..(stays and original or "")
     name, file = B.add(base, p.data, p.file:match("([^%.]+)$"):lower(), {print=p.print, title=info.title, about=info.about})
-    if not name then E.say("Could not write to "..plain(ROOT)) return end
+    if not name then E.say("Can't save in "..plain(ROOT)) return end
   end
   local dir = ROOT..sep..name
   r.Main_OnCommand(41929, 0)
@@ -369,7 +369,7 @@ local function build()
   r.UpdateArrange()
   if not ran then
     r.ShowConsoleMsg("Reaper Guitar Practice could not build the song:\n"..tostring(whole).."\n")
-    E.say("Something went wrong. See the console window.")
+    E.say("This song could not be opened. REAPER's console window has the details.")
     return
   end
   B.put(name, {file=file, print=p.print, title=info.title, about=info.about})
@@ -386,7 +386,7 @@ local function build()
   ui.screen, K.focus = "song", nil
   local without = P.missing(p.song)
   if #without > 0 then
-    E.say("REAPER doesn't have "..table.concat(without, " or ")..", so those tracks use the built-in sounds.")
+    E.say("REAPER doesn't have "..table.concat(without, " or ")..", so simpler built-in sounds are used.")
   end
   if not whole then E.say("Some sounds did not load. Restart REAPER and open the song again.") end
 end
@@ -435,7 +435,7 @@ function U.attach(proj)
   local _, tuned = r.GetProjExtState(proj, EXT, "songtuning")
   local fit = sg.part and L.fit(cur.song.tracks[sg.part])
   if fit and cur.song.shift ~= 0 and fit ~= cur.song.shift and (tuned ~= "" and tuned or "60,55,51,46,41,36") ~= table.concat(L.guitar, ",") then
-    E.say("This song was moved for another tuning. Press Pitch, then My tuning, to fit yours.")
+    E.say("This song is set for another tuning. Press Pitch, then My tuning, to match yours.")
   end
   return cur
 end
@@ -488,7 +488,7 @@ function U.setPitch(to, quiet)
   r.Undo_EndBlock2(proj, "Reaper Guitar Practice: move the pitch", -1)
   if not ok then                                          -- building a song changes the file's notes, so go back
     if song then cur.song = L.build(cur.raw, {shift=U.pitch()}) sg.secId = nil end
-    E.say("That is as far as this can move.")
+    E.say("It can't go any further.")
     return
   end
   noteOff()
@@ -502,16 +502,16 @@ function U.setPitch(to, quiet)
   if quiet then return end
   if not song then r.SetProjExtState(proj, EXT, "pitch", to == U.pitchFit() and "" or "own") end
   local tuning = U.tuningNow()
-  E.say((to == 0 and "The band is at its written pitch." or "The band is "..steps(to)..(to < 0 and " down." or " up."))
-    ..(tuning and " The frets fit "..tuning.."." or ""))
+  E.say((to == 0 and "Original pitch." or "The band sounds "..steps(to)..(to < 0 and " lower." or " higher."))
+    ..(to == U.pitchFit() and " This matches your guitar." or tuning and " To match it, tune your guitar to "..tuning.."." or ""))
 end
 function U.pitchBy(n) U.setPitch(U.pitch()+n) end
 function U.pitchMine()
   local fit = U.pitchFit()
-  if not fit then E.say("Your tuning can't play these frets at any pitch.") return end
+  if not fit then E.say("These frets don't work in your tuning, at any pitch.") return end
   if fit == U.pitch() then
     if E.cur().workout then r.SetProjExtState(E.cur().project, EXT, "pitch", "") end
-    E.say("This already fits your guitar.") return
+    E.say("This already matches your guitar.") return
   end
   U.setPitch(fit)
 end
@@ -523,24 +523,24 @@ function U.matchLevel(tell)
   local fit, low = L.fit({tuning=LEVEL})
   if own == "" then U.setPitch(fit or 0, true) end
   if not tell then return end
-  if not fit then E.say("Your tuning can't play the levels' frets, so the band stays in C standard.")
-  elseif low then E.say("The levels need your lowest string at "..L.noteName(low)..".") end
+  if not fit then E.say("The levels don't work in your tuning. They stay in C standard.")
+  elseif low then E.say("For the levels, tune your lowest string to "..L.noteName(low)..".") end
 end
 
 -- The row of controls that Pitch opens in place of the usual ones.
 function U.pitchButton(x, y)
   local n = U.pitch()
-  return K.button("Pitch: "..(n > 0 and "+" or "")..n, x, y, function() ui.pitch, K.focus = true, "pitchup" end, {id="pitch"})
+  return K.button("Pitch: "..(n > 0 and "+" or "")..n, x, y, function() ui.pitch, K.focus = true, "pitchup" end, {id="pitch", sign="pitch"})
 end
 function U.pitchRow(x, y)
   local n, fit = U.pitch(), U.pitchFit()
   K.text("Pitch", x, y+5, "gold")
-  local bx = K.button("Down", x+38, y, function() U.pitchBy(-1) end, {id="pitchdown"})
+  local bx = K.button("Down", x+38, y, function() U.pitchBy(-1) end, {id="pitchdown", sign="down"})
   K.text((n > 0 and "+" or "")..n, bx+14, y+5, "bone", nil, "center")
-  bx = K.button("Up", bx+32, y, function() U.pitchBy(1) end, {id="pitchup"})
+  bx = K.button("Up", bx+32, y, function() U.pitchBy(1) end, {id="pitchup", sign="up"})
   bx = K.button("My tuning", bx+4, y, U.pitchMine, {id="pitchmine", on=fit == n, color="gold"})
-  bx = K.button("As written", bx, y, function() U.setPitch(0) end, {id="pitchzero", on=n == 0, color="gold"})
-  K.button("Done", bx+4, y, function() ui.pitch, K.focus = nil, "pitch" end, {id="pitchdone"})
+  bx = K.button("Original pitch", bx, y, function() U.setPitch(0) end, {id="pitchzero", on=n == 0, color="gold"})
+  K.button("Done", bx+4, y, function() ui.pitch, K.focus = nil, "pitch" end, {id="pitchdone", sign="check"})
 end
 -- Runs on every frame. Puts the page right after an undo in REAPER, and sets the pitch that was
 -- chosen on the import screen for a song that was here already.
@@ -652,7 +652,7 @@ function U.follow()
     sg.passes = sg.passes+1
     if sg.ramp and rate() < 0.999 then
       setRate(min(1, rate()+0.05))
-      E.say(fmt("Speed up to %.0f%%", rate()*100))
+      E.say(fmt("Faster: %.0f%% speed", rate()*100))
     end
   end
   sg.lastQN, sg.qn = qn, qn
@@ -727,7 +727,7 @@ end
 ---------------------------------------------------------------- screens
 
 local function back(where)
-  K.button("< Back", 10, 10, function() ui.screen, K.focus = where, nil end, {id="back"})
+  K.button("Back", 10, 10, function() ui.screen, K.focus = where, nil end, {id="back", sign="back"})
 end
 local function save(k, v) r.SetExtState(EXT, k, v, true) end
 
@@ -771,20 +771,20 @@ end
 local function songInfo()
   if not editing then U.enterList() return end
   K.scene(0, 0, 0, K.w, K.h, 360, 0.55)
-  K.button("< Back", 10, 10, leaveInfo, {id="back"})
-  K.text("SONG", K.w/2, 16, "gold", "big", "center")
+  K.button("Back", 10, 10, leaveInfo, {id="back", sign="back"})
+  K.text("EDIT SONG", K.w/2, 16, "gold", "big", "center")
   local pw = min(620, K.w-20)
   local x, y = floor((K.w-pw)/2), 44
   K.panel(x, y, pw, 104, "gold")
   field("Name", editing.info, "title", x+14, y+12, pw-28, "The song's name")
   field("Description", editing.info, "about", x+14, y+38, pw-28, "Anything you want to remember")
-  K.button("Save", x+pw-96, y+68, saveInfo, {w=82, h=24, on=true, color="gold", id="save"})
+  K.button("Save", x+pw-96, y+68, saveInfo, {w=82, h=24, on=true, color="gold", id="save", sign="check"})
   local cur = E.cur()
   if song() and cur.name == editing.folder and P.canSwitch(cur) then
     y = y+114
     K.panel(x, y, pw, 62, "gold")
-    K.wrap("This song still uses the built-in sounds. Switching keeps its notes and your recordings.", x+14, y+12, pw-150, "bone", 3)
-    K.button("Switch synths", x+pw-124, y+18, switchSounds, {w=110, h=24, id="switch"})
+    K.wrap("This song uses the simple built-in sounds. You can change it to Dexed and MT Power Drum Kit. Notes and recordings stay.", x+14, y+12, pw-150, "bone", 3)
+    K.button("Change sounds", x+pw-124, y+18, switchSounds, {w=110, h=24, id="switch"})
   end
   if not K.focus then K.focus = "save" end
   clickedAway()
@@ -820,10 +820,10 @@ local function pager(count, rows, at, go)
   if pages > 1 then
     local by = K.h-36
     K.text("Page "..at.." of "..pages, K.w/2, by+5, "quiet", nil, "center")
-    K.button("<<", K.w/2-104, by, function() go(-10) end, {id="back10", off=at == 1})
-    K.button("<", K.w/2-74, by, function() go(-1) end, {id="earlier", off=at == 1})
-    K.button(">", K.w/2+54, by, function() go(1) end, {id="later", off=at == pages})
-    K.button(">>", K.w/2+78, by, function() go(10) end, {id="on10", off=at == pages})
+    K.button("-10", K.w/2-108, by, function() go(-10) end, {id="back10", off=at == 1})
+    K.button("", K.w/2-74, by, function() go(-1) end, {id="earlier", sign="previous", off=at == 1})
+    K.button("", K.w/2+50, by, function() go(1) end, {id="later", sign="next", off=at == pages})
+    K.button("+10", K.w/2+78, by, function() go(10) end, {id="on10", off=at == pages})
   end
   return at
 end
@@ -864,12 +864,12 @@ local function importFolder(path)
   U.report = nil
   B.start(path)
   U.enterList()
-  if busy then E.say("This folder comes next.") end
+  if busy then E.say("This folder is next in line.") end
 end
 local function folders()
   if not browse.path then chooseFolder() end
   K.scene(0, 0, 0, K.w, K.h, 360, 0.55)
-  K.button("< Back", 10, 10, U.enterList, {id="back"})
+  K.button("Back", 10, 10, U.enterList, {id="back", sign="back"})
   K.text("PICK A FOLDER", K.w/2, 16, "gold", "big", "center")
   local pw = min(720, K.w-20)
   local x, y = floor((K.w-pw)/2), 40
@@ -877,11 +877,11 @@ local function folders()
   local here = browse.path
   K.text(fitText(here == "" and "This computer" or here, pw-226), x+16, y+12, "gold")
   local text = #browse.dirs == 1 and "1 folder" or #browse.dirs.." folders"
-  if browse.scores > 0 then text = text..", "..(browse.scores == 1 and "1 Guitar Pro file" or browse.scores.." Guitar Pro files").." right here" end
-  K.text(here == "" and "Pick a drive" or fitText(text..". Its folders are searched too.", pw-226), x+16, y+32, "bone")
+  if browse.scores > 0 then text = text..", "..(browse.scores == 1 and "1 Guitar Pro file" or browse.scores.." Guitar Pro files").." here" end
+  K.text(here == "" and "Pick a drive" or fitText(text..". The folders inside are searched too.", pw-226), x+16, y+32, "bone")
   local up = parent(here)
-  K.button("Up", x+pw-206, y+16, function() goTo(up) end, {w=50, h=26, id="up", off=not up})
-  K.button("Import this folder", x+pw-152, y+16, function() importFolder(here) end, {w=138, h=26, on=here ~= "", off=here == "", color="gold", id="importfolder"})
+  K.button("Up", x+pw-206, y+16, function() goTo(up) end, {w=50, h=26, id="up", sign="up", off=not up})
+  K.button("Import this folder", x+pw-152, y+16, function() importFolder(here) end, {w=138, h=26, on=here ~= "", off=here == "", color="gold", id="importfolder", sign="folder"})
   y = y+66
   K.panel(x, y, pw, K.h-y-10, "gold")
   local rows = max(1, (K.h-y-44)//25)
@@ -894,7 +894,8 @@ local function folders()
       local path = here == "" and name or here..(here:match("[/\\]$") and "" or sep)..name
       local w = here == "" and pw-24 or pw-88
       K.button("", x+12, ry, function() goTo(path) end, {w=w, h=21, id="folder"..i})
-      K.text(fitText(name, w-16), x+20, ry+6, "bone")
+      K.sign("folder", x+19, ry+5, "gold")
+      K.text(fitText(name, w-32), x+35, ry+6, "bone")
       if here ~= "" then K.button("Import", x+w+16, ry, function() importFolder(path) end, {w=58, h=21, id="take"..i}) end
     end
   end
@@ -910,8 +911,8 @@ local function openImports()
 end
 local function importList()
   K.scene(0, 0, 0, K.w, K.h, 360, 0.55)
-  K.button("< Back", 10, 10, U.enterList, {id="back"})
-  K.text("IMPORTS", K.w/2, 16, "gold", "big", "center")
+  K.button("Back", 10, 10, U.enterList, {id="back", sign="back"})
+  K.text("IMPORT STATUS", K.w/2, 16, "gold", "big", "center")
   local pw = min(720, K.w-20)
   local x, y = floor((K.w-pw)/2), 40
   K.panel(x, y, pw, K.h-y-10, "gold")
@@ -921,11 +922,11 @@ local function importList()
     local open, bad = B.unfinished(), B.problems()
     if #open > 0 then listed[1] = {heading="NOT FINISHED"} table.move(open, 1, #open, 2, listed) end
     if #bad > 0 then
-      listed[#listed+1] = {heading="FILES THAT DID NOT COME IN", count=#bad}
+      listed[#listed+1] = {heading="FILES THAT COULD NOT BE IMPORTED", count=#bad}
       table.move(bad, 1, #bad, #listed+1, listed)
     end
   end
-  if #listed == 0 then K.text("Every import is finished, and every file came in.", K.w/2, y+40, "quiet", nil, "center") end
+  if #listed == 0 then K.text("All done. Every file was imported.", K.w/2, y+40, "quiet", nil, "center") end
   local rows = max(1, (K.h-y-44)//25)
   importsPage = pager(#listed, rows, importsPage, function(by) importsPage = importsPage+by end)
   for i = 1, rows do
@@ -935,22 +936,22 @@ local function importList()
     if item and item.heading then
       K.text(item.heading..(item.count and "  "..item.count or ""), x+14, ry+7, "gold")
       if item.count then
-        K.button("Try again", x+pw-146, ry, function() U.report = nil B.retry() end, {w=74, h=21, id="again", off=job ~= nil})
-        K.button("Clear", x+pw-68, ry, function() B.clearProblems() listed = nil end, {w=56, h=21, id="clearlist", off=job ~= nil})
+        K.button("Try again", x+pw-164, ry, function() U.report = nil B.retry() end, {w=86, h=21, id="again", sign="retry", off=job ~= nil})
+        K.button("Clear list", x+pw-74, ry, function() B.clearProblems() listed = nil end, {w=62, h=21, id="clearlist", off=job ~= nil})
       end
     elseif item and item.why then
       local tw = K.text(fitText(item.name, floor(pw*0.45)), x+14, ry+6, "bone")
       K.text(fitText(item.why, pw-tw-42), x+28+tw, ry+6, "quiet")
     elseif item then
       local now = job and job.root == item.path
-      local state = now and "importing now" or item.state == "" and "comes next" or item.state == "away" and "empty or can't be reached"
+      local state = now and "importing now" or item.state == "" and "waiting" or item.state == "away" and "empty or can't be reached"
         or item.at > 0 and "paused, "..item.at..(item.at == 1 and " file done" or " files done") or "paused"
       local sw = K.measure(state)
       K.text(fitText(item.path, pw-sw-190), x+14, ry+6, "bone")
       K.text(state, x+pw-160-sw, ry+6, now and "gold" or "quiet")
-      if now then K.button("Pause", x+pw-150, ry, function() B.pause() listed = nil end, {w=76, h=21, id="pause"})
+      if now then K.button("Pause", x+pw-150, ry, function() B.pause() listed = nil end, {w=76, h=21, id="pause", sign="pause"})
       else
-        K.button("Continue", x+pw-150, ry, function() U.report = nil B.start(item.path) listed = nil end, {w=76, h=21, on=true, color="gold", id="continue"..n, off=job and item.state == ""})
+        K.button("Continue", x+pw-150, ry, function() U.report = nil B.start(item.path) listed = nil end, {w=76, h=21, on=true, color="gold", id="continue"..n, sign="play", off=job and item.state == ""})
         K.button("Remove", x+pw-70, ry, function() B.forget(item.path) listed = nil end, {w=58, h=21, id="remove"..n})
       end
     end
@@ -961,46 +962,46 @@ end
 local function songs()
   K.scene(0, 0, 0, K.w, K.h, 360, 0.55)
   back("title")
-  K.text("LIBRARY", K.w/2, 16, "gold", "big", "center")
+  K.text("SONG LIBRARY", K.w/2, 16, "gold", "big", "center")
   local pw = min(720, K.w-20)
   local x, y = floor((K.w-pw)/2), 40
   K.panel(x, y, pw, 58, "gold")
   local job = B.job
   if job then
     local total = #job.files
-    K.text(fmt(#job.dirs > 0 and "File %d of %d so far, still looking. New songs: %d" or "File %d of %d. New songs: %d", job.at, total, job.added), x+16, y+12, "gold")
-    K.text(fitText(E.playing() and "It goes on when you stop playing." or job.now or "Looking for Guitar Pro files", pw-220), x+16, y+28, "bone")
-    K.meter(x+16, y+43, pw-220, 6, total > 0 and #job.dirs == 0 and job.at/total or 0, K.rgb.gold)
-    K.button("Imports", x+pw-182, y+16, openImports, {w=82, h=26, id="imports"})
-    K.button("Pause", x+pw-96, y+16, function() B.pause() found = nil end, {w=82, h=26, id="pause"})
+    K.text(fmt(#job.dirs > 0 and "File %d of %d, still looking for more. New songs: %d" or "File %d of %d. New songs: %d", job.at, total, job.added), x+16, y+12, "gold")
+    K.text(fitText(E.playing() and "Waits while you play, then goes on." or job.now or "Looking for Guitar Pro files", pw-250), x+16, y+28, "bone")
+    K.meter(x+16, y+43, pw-250, 6, total > 0 and #job.dirs == 0 and job.at/total or 0, K.rgb.gold)
+    K.button("Import status", x+pw-212, y+16, openImports, {w=112, h=26, id="imports", sign="list"})
+    K.button("Pause", x+pw-96, y+16, function() B.pause() found = nil end, {w=82, h=26, id="pause", sign="pause"})
   elseif U.report then
     K.wrap(U.report, x+16, y+12, pw-130, "bone", 3)
-    K.button("OK", x+pw-96, y+16, function() U.report = nil end, {w=82, h=26, on=true, color="gold", id="ok"})
+    K.button("OK", x+pw-96, y+16, function() U.report = nil end, {w=82, h=26, on=true, color="gold", id="ok", sign="check"})
   else
     local open = #B.unfinished()
     local more = open > 0 or #B.problems() > 0
     K.text("Import Guitar Pro songs", x+16, y+12, "gold")
-    K.wrap(open == 1 and "1 import is not finished. It waits under Imports." or open > 1 and open.." imports are not finished. They wait under Imports."
-      or "One file, or a whole folder. You can also drop them here.", x+16, y+28, pw-(more and 316 or 230), "bone", 2)
-    local bx = x+pw-(more and 282 or 196)
-    bx = K.button("One file", bx, y+16, choose, {w=82, h=26, on=true, color="gold", id="import"})
-    bx = K.button("Folder", bx, y+16, chooseFolder, {w=82, h=26, id="folder"})
-    if more then K.button("Imports", bx, y+16, openImports, {w=82, h=26, id="imports"}) end
+    K.wrap(open == 1 and "1 import is not finished. See Import status." or open > 1 and open.." imports are not finished. See Import status."
+      or "One song or a whole folder. You can also drop them here.", x+16, y+28, pw-(more and 364 or 248), "bone", 2)
+    local bx = x+pw-(more and 334 or 218)
+    bx = K.button("One song", bx, y+16, choose, {w=92, h=26, on=true, color="gold", id="import", sign="file"})
+    bx = K.button("Whole folder", bx, y+16, chooseFolder, {w=108, h=26, id="folder", sign="folder"})
+    if more then K.button("Import status", bx, y+16, openImports, {w=112, h=26, id="imports", sign="list"}) end
   end
   y = y+66
   if job and found and job.added >= (found.added or 0)+50 then found = nil end
   find()
   found.added = found.added or job and job.added
-  local clear = search.text ~= "" and 58 or 0
+  local clear = search.text ~= "" and 70 or 0
   field("Search", search, "text", x+4, y, pw-4-clear, "A song, artist, style, tuning or anything in the description")
-  if clear > 0 then K.button("Clear", x+pw-50, y, function() search.text, typing = "", nil end, {w=50, id="clear"}) end
+  if clear > 0 then K.button("Clear", x+pw-62, y, function() search.text, typing = "", nil end, {w=62, id="clear", sign="clear"}) end
   y = y+26
   local rows = max(1, (K.h-y-44)//25)
   K.panel(x, y, pw, K.h-y-10, "gold")
   listPage = pager(#found, rows, listPage, turn)
   if #found == 0 then
-    K.text(job and "New songs show here as they come in." or search.text ~= "" and "Nothing in the library has these words."
-      or "No songs yet. Each one you import stays in this library.", K.w/2, y+40, "quiet", nil, "center")
+    K.text(job and "New songs show here as they come in." or search.text ~= "" and "No songs found. Try fewer words."
+      or "No songs yet. Import one to get started.", K.w/2, y+40, "quiet", nil, "center")
     clickedAway()
     return
   end
@@ -1014,14 +1015,14 @@ local function songs()
       K.rect(x+34+tw+K.measure(tostring(item.count)), ry+11, pw-48-tw-K.measure(tostring(item.count)), 1, {74,74,100})
     elseif item then
       shown = shown+1
-      local w = pw-104
+      local w = pw-116
       K.area("star"..shown, x+9, ry, 26, 21, function() setFavorite(item) end)
       K.icon(item.favorite and "star" or "staroff", x+14, ry+floor((21-select(2, K.iconSize("star")))/2))
       K.button("", x+40, ry, function() U.open(item.folder) end, {w=w, h=21, id="song"..shown})
       local title = fitText(item.title, item.about == "" and w-16 or floor(w*0.45))
       local tw = K.text(title, x+48, ry+6, "bone")
       if item.about ~= "" then K.text(fitText(item.about, w-tw-32), x+62+tw, ry+6, "quiet") end
-      K.button("Edit", x+w+44, ry, function() editInfo(item.folder, item, "songs") end, {w=46, h=21, id="edit"..shown})
+      K.button("Edit", x+w+44, ry, function() editInfo(item.folder, item, "songs") end, {w=58, h=21, id="edit"..shown, sign="edit"})
     end
   end
   if not K.focus then K.focus = shown > 0 and "song1" or "import" end
@@ -1034,7 +1035,7 @@ local function import()
   local s = p.song
   K.scene(0, 0, 0, K.w, K.h, 360, 0.55)
   back("songs")
-  K.text("IMPORT", K.w/2, 16, "gold", "big", "center")
+  K.text("SET UP SONG", K.w/2, 16, "gold", "big", "center")
   local pw = K.w-20
   local x, y = 10, 38
   K.panel(x, y, pw, 78, "gold")
@@ -1056,7 +1057,7 @@ local function import()
   local ph = K.h-y-foot-16
   K.panel(x, y, pw, ph, "gold")
   local c1, c2, c3, c4 = x+30, x+floor(pw*0.34), x+floor(pw*0.62), x+floor(pw*0.74)
-  for _, c in ipairs({{c1, "Track"}, {c2, "Instrument"}, {c3, "Channel"}, {c4, "Tuning"}}) do K.text(c[2], c[1], y+8, "gold") end
+  for _, c in ipairs({{c1, "Pick your part"}, {c2, "Instrument"}, {c3, "Channel"}, {c4, "Tuning"}}) do K.text(c[2], c[1], y+8, "gold") end
   -- keep the chosen part in sight when there are more tracks than rows
   local total = #s.tracks
   local shown = total > rows and rows-1 or total
@@ -1081,31 +1082,35 @@ local function import()
   K.panel(x, y, pw, foot-4, "gold")
   local bw = 118
   local mine = L.tuningName({tuning=L.guitar})
-  local function change(bx, by) K.button("Change", bx, by, function() typing = nil E.tuning.open() end, {id="tuning"}) end
+  local function change(bx, by) K.button("Change tuning", bx, by, function() typing = nil E.tuning.open() end, {id="tuning"}) end
   if p.fit and p.fit ~= 0 then
     local bx = K.button("My tuning: "..mine, x+14, y+10, function() prepare(p.fit) end, {id="mine", on=p.shift ~= 0, color="gold"})
     bx = K.button("Original pitch", bx, y+10, function() prepare(0) end, {id="original", on=p.shift == 0, color="gold"})
     change(bx, y+10)
     local n = math.abs(p.fit)
     local text = p.shift ~= 0
-      and fmt("The whole band moves %s %d half-step%s, so every fret number is right on your guitar.", p.fit < 0 and "down" or "up", n, n == 1 and "" or "s")
-      or "The song stays where it was written, so you would have to retune your guitar to match the frets."
+      and fmt("The band goes %s %d half-step%s to match your guitar.", p.fit < 0 and "down" or "up", n, n == 1 and "" or "s")
+      or "The song keeps its own pitch. You would have to retune your guitar to play along."
     K.wrap(text, x+14, y+36, pw-bw-44, "bone", 2)
     if p.shift ~= 0 and p.low then K.text("Tune your lowest string to "..L.noteName(p.low)..".", x+14, y+66, "gold") end
   elseif p.fit then
-    K.text("The frets already fit your guitar in "..mine..".", x+14, y+14, "bone")
+    K.text("This song already matches your guitar in "..mine..".", x+14, y+14, "bone")
     if p.low then K.text("Tune your lowest string to "..L.noteName(p.low)..".", x+14, y+32, "gold") end
     change(x+14, y+52)
   else
-    K.wrap(p.part and "This part uses a tuning that a six-string in "..mine.." can't copy, so the song stays at its original pitch."
-      or "No track here has frets, so there is no sheet music. The band still gets built.", x+14, y+14, pw-bw-44, "bone", 3)
+    K.wrap(p.part and "This part doesn't work on a guitar in "..mine..", so the song keeps its own pitch."
+      or "This song has no guitar tab, so there is no sheet music. The band still plays.", x+14, y+14, pw-bw-44, "bone", 3)
     if p.part then change(x+14, y+52) end
   end
-  K.button("Build it", x+pw-bw-12, y+20, build, {w=bw, h=34, on=true, color="gold", id="build"})
+  K.button(p.folder and "Open song" or "Add and open", x+pw-bw-12, y+20, build, {w=bw, h=34, on=true, color="gold", id="build", sign="play"})
   if not K.focus then K.focus = "build" end
   clickedAway()
 end
 
+local function turnGuide()
+  setMuted(not muted())
+  E.say(muted() and "Your part is silent, so you play it alone." or "You hear your part along with the band.")
+end
 local function stage()
   local cur = E.cur()
   local s = cur.song
@@ -1114,7 +1119,7 @@ local function stage()
       K.scene(0, 0, 0, K.w, K.h, 360, 0.55)
       back("songs")
       K.text("The sheet music for this song is not available.", K.w/2, K.h/2-20, "bone", nil, "center")
-      K.text("The REAPER project still plays as usual.", K.w/2, K.h/2, "quiet", nil, "center")
+      K.text("You can still play it in REAPER.", K.w/2, K.h/2, "quiet", nil, "center")
     else U.enterList() end
     return
   end
@@ -1139,8 +1144,8 @@ local function stage()
 
   local x, right = 96, K.w-10
   local y = 6
-  local bx = K.button("Library", x, y, function() if playing then E.stop() end U.enterList() end, {id="songs"})
-  bx = K.button("Edit", bx, y, function() if playing then E.stop() end editInfo(cur.name, cur.info, "song") end, {id="edit"})
+  local bx = K.button("Library", x, y, function() if playing then E.stop() end U.enterList() end, {id="songs", sign="songs"})
+  bx = K.button("Edit", bx, y, function() if playing then E.stop() end editInfo(cur.name, cur.info, "song") end, {id="edit", sign="edit"})
   local tempo = s.tempos[1].bpm
   for _, m in ipairs(s.tempos) do if m.qn <= max(0, qn or from)+1e-6 then tempo = m.bpm end end
   local speed = rate()
@@ -1151,40 +1156,45 @@ local function stage()
   if cur.info.about ~= "" and room-tw > 60 then K.text(fitText(cur.info.about, room-tw-14), bx+20+tw, y+5, "quiet") end
 
   y = y+24
-  bx = K.button("<", x, y, function() pickSection(sg.section-1) end, {id="earlier"})
+  bx = K.button("", x, y, function() pickSection(sg.section-1) end, {id="earlier", sign="previous"})
   local sectionW = min(210, floor((right-x)*0.4))
   local here = s.sections[sg.section]
   K.button(fitText(here and here.title or "Whole song", sectionW-14), bx, y, function() pickSection(0) end,
     {w=sectionW, on=true, color="gold", id="section"})
-  bx = K.button(">", bx+sectionW+4, y, function() pickSection(sg.section+1) end, {id="later"})
+  bx = K.button("", bx+sectionW+4, y, function() pickSection(sg.section+1) end, {id="later", sign="next"})
   local tw = right-bx-6
   K.text(here and fmt("Section %d of %d", sg.section, #s.sections) or fmt("%d sections", #s.sections), bx+6, y, "quiet")
   K.text(sg.loop and "Loop "..(sg.passes+1) or "Once through", right, y, "bone", nil, "right")
   K.meter(bx+6, y+13, tw, 6, qn and (qn-from)/(to-from) or 0, K.rgb.gold, min(32, last-first+1))
 
   y = y+24
-  bx = K.button(playing and "Stop" or "Play", x, y, toggle, {w=62, on=true, color=playing and "red" or "gold", id="play"})
-  bx = K.button(E.recording() and "Stop" or "Record", bx, y, E.rec.open, {on=E.recording(), color="red", id="rec"})
+  bx = K.button(playing and "Stop" or "Play", x, y, toggle, {w=62, on=true, color=playing and "red" or "gold", id="play", sign=playing and "stop" or "play"})
+  bx = K.button(E.recording() and "Stop" or "Record", bx, y, E.rec.open, {on=E.recording(), color="red", id="rec", sign=E.recording() and "stop" or "record"})
   bx = K.button("-5", bx+4, y, function() setRate(speed-0.05) end, {id="slower"})
   local speedW = 86
   K.text(fmt("%.0f%% speed", speed*100), bx+speedW/2-2, y, speed >= 0.999 and "gold" or "bone", nil, "center")
   K.meter(bx, y+13, speedW-4, 6, (speed-0.25)/0.75, K.rgb.gold)
   bx = K.button("+5", bx+speedW, y, function() setRate(speed+0.05) end, {id="faster"})
   bx = K.button("Loop: "..(sg.loop and "On" or "Off"), bx+4, y, function() setLoop(not sg.loop) end, {id="loop"})
-  K.button("Speed up: "..(sg.ramp and "On" or "Off"), bx, y, function() sg.ramp = not sg.ramp end, {id="ramp"})
+  K.button("Auto speed: "..(sg.ramp and "On" or "Off"), bx, y, function()
+    sg.ramp = not sg.ramp
+    E.say(sg.ramp and "Loops get 5% faster each time, up to full speed." or "The speed stays where you set it.")
+  end, {id="ramp"})
 
   y = y+24
   bx = x
   if ui.pitch then U.pitchRow(x, y)
   elseif t then
-    bx = K.button("Part: "..fitText(t.name, max(60, right-x-430)), bx, y, nextPart, {id="part"})
-    bx = K.button("Part's sound: "..(muted() and "Off" or "On"), bx, y, function() setMuted(not muted()) end, {id="mute"})
+    local others = K.measure("Your part: Guide: OffNotes: HiddenNeck: OffPitch: -12Options")+6*14+2*14+5*4
+    local room = right-x-others
+    bx = K.button((room < 90 and "Part: " or "Your part: ")..fitText(t.name, max(30, room < 90 and room+K.measure("Your ") or room)), bx, y, nextPart, {id="part"})
+    bx = K.button("Guide: "..(muted() and "Off" or "On"), bx, y, turnGuide, {id="mute"})
     bx = K.button("Notes: "..(sg.notes == "all" and "All" or "Hidden"), bx, y,
       function() sg.notes = sg.notes == "all" and "hidden" or "all" end, {id="notes"})
-    bx = K.button("View: "..(sheet and "Sheet" or "Stage"), bx, y, function() st.view = sheet and "stage" or "sheet" save("view", st.view) end, {id="view"})
+    bx = K.button("Neck: "..(sheet and "Off" or "On"), bx, y, function() st.view = sheet and "stage" or "sheet" save("view", st.view) end, {id="view"})
   end
   if not ui.pitch then bx = U.pitchButton(bx, y) end
-  if not ui.pitch then K.button("More", bx, y, function() ui.from, ui.screen, K.focus = "song", "options", nil end, {id="more"}) end
+  if not ui.pitch then K.button("Options", bx, y, function() ui.from, ui.screen, K.focus = "song", "options", nil end, {id="more", sign="options"}) end
 
   local whyH = 36
   local neckH = (sheet or not t) and 0 or 118
@@ -1198,8 +1208,8 @@ local function stage()
     gfx.mode = 4
   else
     K.panel(sx, sy, sw, sh, "gold")
-    K.text("No track in this song has frets, so there is no tab to show.", K.w/2, sy+sh/2-12, "bone", nil, "center")
-    K.text("The band is in REAPER, with a track for each instrument.", K.w/2, sy+sh/2+6, "quiet", nil, "center")
+    K.text("This song has no guitar tab.", K.w/2, sy+sh/2-12, "bone", nil, "center")
+    K.text("The band still plays, with a REAPER track for each instrument.", K.w/2, sy+sh/2+6, "quiet", nil, "center")
   end
 
   if neckH > 0 then
@@ -1254,12 +1264,12 @@ local function stage()
   local barText = qn and qn < from and "Get ready" or "Bar "..bar.number.." of "..s.bars[#s.bars].number
   K.text(barText, K.w-16, wy+13, "quiet", nil, "right")
   local width = K.w-12-34-K.measure(barText)-24
-  if ui.status and r.time_precise() < ui.untilTime then K.text(fitText(ui.status, width), 36, wy+13, "gold")
+  if ui.status and r.time_precise() < ui.untilTime then K.wrap(plain(ui.status), 36, K.measure(plain(ui.status)) > width and wy+6 or wy+13, width, "gold", 2)
   elseif t then
     local names = {}
     for i = #t.open, 1, -1 do names[#names+1] = L.noteName(t.open[i]) end
     local text = "Tuning, low to high: "..table.concat(names, " ")..".  "
-    if s.shift ~= 0 then text = text..fmt("The song is moved %s %d half-steps to fit your guitar.", s.shift < 0 and "down" or "up", math.abs(s.shift)):gsub(" 1 half%-steps", " 1 half-step")
+    if s.shift ~= 0 then text = text..fmt("The band sounds %s %s.", steps(s.shift), s.shift < 0 and "lower" or "higher")
     else text = text..P.instrument(t)..", channel "..(t.channel+1).."." end
     K.text(fitText(text, width), 36, wy+13, "bone")
   end
@@ -1293,7 +1303,7 @@ function U.key(ch)
   elseif c == "[" then U.pitchBy(-1)
   elseif c == "]" then U.pitchBy(1)
   elseif c == "l" then setLoop(not sg.loop)
-  elseif c == "m" and sg.part then setMuted(not muted())
+  elseif (c == "g" or c == "m") and sg.part then turnGuide()
   elseif c == "p" then nextPart()
   elseif c == "n" then sg.notes = sg.notes == "all" and "hidden" or "all"
   elseif c == "v" then st.view = st.view == "stage" and "sheet" or "stage" save("view", st.view) end
