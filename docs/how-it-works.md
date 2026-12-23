@@ -159,7 +159,7 @@ Importing a folder works in small steps from the frame loop (`B.work` in `librar
   didn't come in has the reason in the last field, and gets another try with every import of its folder.
 - Files are looked for and brought in by turns. A file that fails is tried once more at the end of the import.
 - Nothing half goes in. The size of what was read has to match. `L.read` refuses files that were cut off, have a long run of
-  zeros, or fail their checksum. The copy is written as `.part`, read back, listed in `library.txt`, and only then gets its real name.
+  zeros, fail their checksum, or are locked with a password in Guitar Pro. The copy is written as `.part`, read back, listed in `library.txt`, and only then gets its real name.
 - `D.print` in `describe.lua` makes a number from tunings, frets and note values. Files with the same number are the same music.
 - A song from a folder has only its Guitar Pro file. It has a project once it went through the import screen, on first opening.
 
