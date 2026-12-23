@@ -132,7 +132,7 @@ end
 local function show(card)
   if card.what == "level" then
     local l = levelOf(card.key)
-    if l then return l.name, l.title:gsub("Dyads and triads", "Dyads").." "..l.level, W[l.key].color, function() E.startLevel(l) end, l end
+    if l then return l.name, l.title:gsub("Dyads and triads", "Dyads"):gsub("Theory and jazz", "Theory").." "..l.level, W[l.key].color, function() E.startLevel(l) end, l end
   else
     local song = E.songs.get(card.key)
     if song then return song.title, song.artist ~= "" and song.artist or "Song", "gold", function() E.songs.open(card.key) end end
