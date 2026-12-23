@@ -58,12 +58,13 @@ end
 
 ---------------------------------------------------------------- title
 
--- The Metal Drum Browser is a script of its own. If it is open already, this closes it.
+-- The Metal Drum Browser is a script of its own, which most players don't have. Its button only shows
+-- when it is there. If it is open already, the button closes it.
+local sep = package.config:sub(1,1)
+local drums = r.GetResourcePath()..sep.."Scripts"..sep.."Metal Drum Browser"..sep.."Metal Drum Browser.lua"
+local hasDrums = r.file_exists(drums)
 local function openDrums()
-  local sep = package.config:sub(1,1)
-  local path = r.GetResourcePath()..sep.."Scripts"..sep.."Metal Drum Browser"..sep.."Metal Drum Browser.lua"
-  if not r.file_exists(path) then E.say("The Metal Drum Browser is not in REAPER's Scripts folder.") return end
-  local id = r.AddRemoveReaScript(true, 0, path, true)
+  local id = r.AddRemoveReaScript(true, 0, drums, true)
   if id and id > 0 then r.Main_OnCommand(id, 0) else E.say("The drums did not open. You can also find them under Insert in REAPER's menu.") end
 end
 
@@ -79,17 +80,17 @@ local function title()
   local l = lastLevel()
   local x, y, w = cx-110, floor(K.h*0.10)+ah+22, 220
   local streak = G.streakNow()
-  K.panel(x-10, y-10, w+20, 217, "gold")
   local items = {
     {l and "Continue: "..short(l).." "..l.level or "Start playing", resume, "continue", "play", true},
     {"Practice board", function() E.board.open() end, "board", "board"},
     {"Pick a level", function() if l then pointAt(l) end walk.x = nil go("map") end, "map", "levels"},
     {"Song library", function() E.songs.enterList() end, "songs", "songs"},
-    {"Metal drums", openDrums, "drums", "drums"},
     {"Trophies", function() go("trophies") end, "trophies", "trophy"},
     {"Options", function() ui.from = "title" go("options") end, "options", "options"},
     {"How to play", function() go("help") end, "help", "help"},
   }
+  if hasDrums then table.insert(items, 5, {"Metal drums", openDrums, "drums", "drums"}) end
+  K.panel(x-10, y-10, w+20, #items*25+17, "gold")
   if not K.focus then K.focus = "continue" end
   for i, it in ipairs(items) do
     local by = y+(i-1)*25

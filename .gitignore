@@ -13,3 +13,9 @@
 /tools/art/art.lua
 __pycache__/
 *.zip
+# Songs belong to the player
+*.[gG][pP]
+*.[gG][pP][xX345]
+*.[pP][tT][bB]
+# Made by tools/release.py
+/dist/

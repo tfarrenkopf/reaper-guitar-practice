@@ -211,6 +211,16 @@ Finishing loops or pieces while testing in someone's REAPER adds XP to their rea
 - In 7/8 levels the tempo sits on the time signature markers, so `setTempo` changes every marker.
 - `set_action_options` makes a second click on the toolbar button close the window and keeps the button lit while it is open.
 
+## Releases
+
+`tools/release.py` makes a zip of the app and `index.xml`, the list that ReaPack reads. Both hold only files committed under
+`Reaper Practice/`, and it stops on anything that isn't code, a picture or text. `.github/workflows/release.yml` runs it, and on `main`
+publishes any version that has no release yet. The index points at the files under that version's tag, so a release never changes.
+
+ReaPack installs to `Scripts/Reaper Guitar Practice/Reaper Practice/` in REAPER's resource folder. It only replaces and removes files
+from the index, so `Projects/` next to them stays. The names in `release.py` decide that folder: changing one would leave players'
+projects behind. The repo has to be public for either way of installing to work.
+
 ## Checking a change
 
 `lua5.4 tools/check.lua` parses all the code, compiles every bar and checks that each one can be engraved and adds up.

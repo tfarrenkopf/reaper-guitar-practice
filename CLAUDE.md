@@ -32,3 +32,5 @@ session, so say plainly what was and wasn't seen in REAPER.
 - Don't rename ExtState keys or workout keys: they hold the player's progress.
 - Keep the licence files, and never commit `Projects/` or recordings.
 - For a release, raise the version in both places at the top of `Reaper Guitar Practice.lua`, and in `README.md`.
+  Merging it to `main` publishes it: `.github/workflows/release.yml` makes the GitHub release that ReaPack and the zip download use.
+- Other people install this. Keep the player's own songs, names, folders and gear out of the repo and the app's texts.
