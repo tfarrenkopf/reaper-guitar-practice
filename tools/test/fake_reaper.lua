@@ -146,6 +146,9 @@ api.TrackFX_AddByName=function(t,n) if n:match("^VST") then for _,s in ipairs(sy
 api.TrackFX_GetCount=function(t) return #t.fx end
 api.TrackFX_GetFXName=function(t,i) return true,t.fx[i+1].n end
 api.TrackFX_Delete=function(t,i) assert(table.remove(t.fx,i+1)) return true end
+api.TrackFX_CopyToTrack=function(t,a,u,b,move) assert(t==u and move) table.insert(t.fx,b+1,table.remove(t.fx,a+1)) end
+api.IsProjectDirty=function(p) return p.dirty and 1 or 0 end
+api.Main_SaveProject=function(p) assert(p.name~="") SAVES=(SAVES or 0)+1 end
 api.TrackFX_GetNumParams=function(t,i) return t.fx[i+1].n:match("Dexed") and #dx or 0 end
 api.TrackFX_GetParamName=function(t,f,i) return true,dx[i+1] end
 api.TrackFX_SetParamNormalized=function(t,f,i,v) assert(v>=0 and v<=1,dx[i+1]) t.fx[f+1].set[dx[i+1]]=v return true end

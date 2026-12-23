@@ -1,11 +1,11 @@
 -- @description Practice Coach
--- @version 2.2.0
+-- @version 2.3.0
 -- @about
 --   Play-along guitar workouts in C standard, as a game in one window. Builds a
 --   REAPER project for each level, then shows the music, the neck and the reason
 --   for each part. It also imports Guitar Pro songs.
 local r = reaper
-local VERSION = "2.2.0"
+local VERSION = "2.3.0"
 local TITLE = "Practice Coach"
 local EXT = "PracticeCoach"
 local here = debug.getinfo(1, "S").source:match("^@(.*[/\\])") or ""
@@ -49,6 +49,8 @@ local function installSounds()
     local ok, err = install(name, name)
     if not ok then return false, err end
   end
+  local ok, err = install("pc_dexed.jsfx", "pc_dexed_level.jsfx", songs.levelFilter)
+  if not ok then return false, err end
   -- A slider set from Lua does not stick on a new effect, so every kind of instrument in a
   -- song gets its own file, with that kind as the slider's default.
   for kind, k in pairs(songs.soundKinds) do
@@ -79,6 +81,11 @@ local function addSound(tr, file, params)
   r.TrackFX_Show(tr, fx, 2)               -- close the plugin window if REAPER floated it
   r.TrackFX_Show(tr, fx, 0)
   return true
+end
+
+-- A level's track plays through a synth, or through a built-in sound if REAPER doesn't have it.
+local function addBand(tr, role, file, params)
+  return songs.addSynth(tr, songs.levelTracks[role]) or addSound(tr, file, params)
 end
 
 local function addItem(proj, tr, totalQN, name)
@@ -158,26 +165,26 @@ local function buildProject(proj, w)
   r.SetMediaTrackInfo_Value(mine, "I_RECARM", 1)
 
   local guide = addTrack(proj, "Guide guitar", {220,120,70}, "guide")
-  if not addSound(guide, "pc_guitar.jsfx", {[1]=60,[2]=-19}) then missing = true end
+  if not addBand(guide, "guide", "pc_guitar.jsfx", {[1]=60,[2]=-19}) then missing = true end
   local _, take = addItem(proj, guide, w.totalQN, w.title.." "..w.level.." - all notes")
   writeGuitar(take, w.sections, "events")
 
   if has(w, "harmony") then
     local tr = addTrack(proj, "Harmony guitar", {190,160,80}, "harmony")
-    if not addSound(tr, "pc_guitar.jsfx", {[1]=60,[2]=-21}) then missing = true end
+    if not addBand(tr, "harmony", "pc_guitar.jsfx", {[1]=60,[2]=-21}) then missing = true end
     local _, ht = addItem(proj, tr, w.totalQN, "Harmony guitar")
     writeGuitar(ht, w.sections, "harmonyEvents")
   end
 
   if has(w, "backing") then
     local back = addTrack(proj, "Backing guitar", {150,110,90}, "backing")
-    if not addSound(back, "pc_guitar.jsfx", {[1]=45,[2]=-25}) then missing = true end
+    if not addBand(back, "backing", "pc_guitar.jsfx", {[1]=45,[2]=-25}) then missing = true end
     local _, bt = addItem(proj, back, w.totalQN, "Backing guitar")
     writeGuitar(bt, w.sections, "backingEvents")
   end
 
   local bass = addTrack(proj, "Bass", {120,90,170}, "bass")
-  if not addSound(bass, "pc_bass.jsfx") then missing = true end
+  if not addBand(bass, "bass", "pc_bass.jsfx") then missing = true end
   local _, bt = addItem(proj, bass, w.totalQN, "Bass")
   for _, sec in ipairs(w.sections) do
     for _, ev in ipairs(sec.backingEvents or sec.events) do
@@ -188,7 +195,7 @@ local function buildProject(proj, w)
   r.MIDI_Sort(bt)
 
   local drums = addTrack(proj, "Drums", {130,130,130}, "drums")
-  if not addSound(drums, "pc_drums.jsfx") then missing = true end
+  if not addBand(drums, "drums", "pc_drums.jsfx") then missing = true end
   local _, dt = addItem(proj, drums, w.totalQN, "Drums")
   for _, sec in ipairs(w.sections) do
     for _, d in ipairs(M.drums(sec)) do addNote(dt, sec.startQN+d[1], 0.12, d[2], d[3]) end
@@ -253,6 +260,9 @@ local function openWorkout(w)
     say("Something went wrong. See the console window.")
     return
   end
+  local without = songs.missingForLevels()
+  if #without == 0 then r.SetProjExtState(proj, EXT, "synths", "1")
+  else say("REAPER doesn't have "..table.concat(without, " or ")..", so those tracks use the built-in sounds.") end
   r.Main_SaveProjectEx(proj, path, 8)      -- 8: the tab becomes this file
   if not result then
     say("The band sounds did not load. Restart REAPER, delete Projects/"..w.file..".rpp, and open it again.")
@@ -508,6 +518,7 @@ local function frame()
   local dt = math.min(0.25, now-lastTime)
   lastTime = now
   attach()
+  songs.modernize()
   follow()
   if (cur.workout or cur.song) and playing() then G.playing(dt) end
   if gfx.mouse_x ~= ui.mx or gfx.mouse_y ~= ui.my then K.keys = false end

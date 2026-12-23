@@ -71,9 +71,10 @@ GUITAR PRO SONGS
   can play it yourself.
 - Keys: Space play or stop, 1 to 9 pick a section, 0 whole song, < and > step,
   - and + speed, L loop, P part, M its sound, N notes, V view, Esc back.
-- Instruments play through Dexed and drums through MT Power Drum Kit, if you
-  have them. If not, small built-in sounds play. For a song built without them,
-  open it and choose Edit, then Switch synths. Save the project afterwards.
+- The lessons and songs play through Dexed, with MT Power Drum Kit on the drums,
+  if you have them. If not, small built-in sounds play. A project made before
+  moves over by itself when you open it, and keeps your notes and recordings.
+  The old project file stays next to it, with "-before-synths" in its name.
 - Dexed keeps one sound per track. Pick another in its window in REAPER.
 - To use your own amp or synth plugins, swap Dexed or the kit on that track, and
   remove the "Practice Coach to ..." effect in front of it.

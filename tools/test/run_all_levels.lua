@@ -12,6 +12,8 @@ for wi,W in ipairs(M.workouts) do for L,w in ipairs(W.levels) do
  local p=CURP() assert(p.name:find(w.file,1,true),p.name)
  local by={} for _,t in ipairs(p.tracks) do by[t.s["P_EXT:PracticeCoach"]]=t end
  assert(by.guide.items[1].sel,"notes shown")
+ for role,t in pairs(by) do if role~="mine" and role~="home" then
+  local want=role=="drums" and "PowerDrumKit" or "Dexed" assert(#t.fx==2 and t.fx[2].n:find(want),id.." "..role.." sound") end end
  local xp=G.xp
  for si,s in ipairs(w.sections) do
   if p.play then press("play") end press("section"..si) press("play") assert(p.play and math.abs(p.loop[1]-s.startQN)<1e-6)

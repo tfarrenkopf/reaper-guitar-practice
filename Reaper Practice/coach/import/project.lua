@@ -56,7 +56,6 @@ local function has(tr, s)                                 -- the synth's place o
     if not name:find("^JS") and not name:find("Practice Coach", 1, true) and squash(name):find(s.word, 1, true) then return i end
   end
 end
-local function synthOf(t) return t.drums and P.synths.kit or P.synths.dexed end
 
 -- The program that plays most of a track's notes. Dexed keeps one sound for the whole track.
 local function mainProgram(t)
@@ -71,13 +70,31 @@ local function mainProgram(t)
   return best
 end
 
--- Puts a track's synth on it, behind the small effect that fits the song's MIDI to it.
-local function addSynth(tr, t)
-  local s = synthOf(t)
+-- What a track should play through: {synth, sound for Dexed, its loudness, filter in front}.
+local function wantedBySong(t)
+  if t.drums then return {synth=P.synths.kit} end
+  return {synth=P.synths.dexed, sound=X.kindOf(mainProgram(t))}
+end
+-- The tracks of a level, by their role. The loudness follows that of the built-in sounds.
+local LEVEL = "pc_dexed_level.jsfx"
+P.levelTracks = {
+  guide={synth=P.synths.dexed, sound="overdriven", gain=0.45, filter=LEVEL},
+  harmony={synth=P.synths.dexed, sound="overdriven", gain=0.36, filter=LEVEL},
+  backing={synth=P.synths.dexed, sound="overdriven", gain=0.16, filter=LEVEL},
+  bass={synth=P.synths.dexed, sound="bass", gain=0.78, filter=LEVEL},
+  drums={synth=P.synths.kit}}
+-- pc_dexed.jsfx for the levels, whose MIDI has a narrower pitch wheel and no program.
+function P.levelFilter(data)
+  return (data:gsub("desc:[^\r\n]*", "%0 (levels)", 1):gsub("wheel_range = 12;", "wheel_range = 2;", 1):gsub("plucked = 0;", "plucked = 1;", 1))
+end
+
+-- Puts a synth at the end of a track, behind the small effect that fits the MIDI to it.
+function P.addSynth(tr, want)
+  local s = want.synth
   local name = find(s)
   if not name then return false end
   local before = r.TrackFX_GetCount(tr)
-  local ok = T.addSound(tr, s.filter)
+  local ok = T.addSound(tr, want.filter or s.filter)
   if ok then
     -- The list shows "VST3i: Name (Maker) (16 out)". Try that, then less and less of it.
     local short = name:gsub("^%w+: *", "")
@@ -88,24 +105,46 @@ local function addSynth(tr, t)
     if fx >= 0 then
       r.TrackFX_Show(tr, fx, 2)
       r.TrackFX_Show(tr, fx, 0)
-      if s == P.synths.kit or X.load(tr, fx, X.kindOf(mainProgram(t))) > 100 then return true end
+      if s == P.synths.kit or X.load(tr, fx, want.sound, want.gain) > 100 then return true end
     end
   end
   for i = r.TrackFX_GetCount(tr)-1, before, -1 do r.TrackFX_Delete(tr, i) end
   return false
 end
 
--- Which synths an imported song would use, and which of those REAPER doesn't have.
-function P.missing(song)
+-- The tracks of an open song or level that a synth should play, as {track, wanted}.
+function P.wanted(cur)
+  local out = {}
+  if cur.song then
+    for i, t in ipairs(cur.song.tracks) do if cur.tracks[i] then out[#out+1] = {cur.tracks[i], wantedBySong(t)} end end
+  else
+    for role, want in pairs(P.levelTracks) do if cur[role] then out[#out+1] = {cur[role], want} end end
+  end
+  return out
+end
+-- Which of the synths a song or a level uses are not in REAPER's list.
+local function missing(wants)
   local out, seen = {}, {}
-  for _, t in ipairs(song.tracks) do
-    local s = synthOf(t)
+  for _, want in ipairs(wants) do
+    local s = want.synth
     if not seen[s] and not find(s) then out[#out+1] = s.title end
     seen[s] = true
   end
   return out
 end
--- Whether some track of an open song still plays through a built-in sound that a synth can replace.
+function P.missing(song)
+  local wants = {}
+  for _, t in ipairs(song.tracks) do wants[#wants+1] = wantedBySong(t) end
+  return missing(wants)
+end
+function P.missingFor(cur)
+  local wants = {}
+  for _, w in ipairs(P.wanted(cur)) do wants[#wants+1] = w[2] end
+  return missing(wants)
+end
+function P.missingForLevels() return missing({P.levelTracks.guide, P.levelTracks.drums}) end
+
+-- The built-in sounds on a track.
 local function builtIn(tr)
   local list = {}
   for i = 0, r.TrackFX_GetCount(tr)-1 do
@@ -114,25 +153,33 @@ local function builtIn(tr)
   end
   return list
 end
-function P.canSwitch(song, tracks)
-  for i, t in ipairs(song.tracks) do
-    local tr = tracks[i]
-    if tr and #builtIn(tr) > 0 and not has(tr, synthOf(t)) and find(synthOf(t)) then return true end
+function P.canSwitch(cur)
+  for _, w in ipairs(P.wanted(cur)) do
+    if #builtIn(w[1]) > 0 and not has(w[1], w[2].synth) and find(w[2].synth) then return true end
   end
   return false
 end
--- Moves an open song from the built-in sounds to the synths. Notes, takes and other effects stay.
-function P.switch(song, tracks)
-  local n = 0
-  for i, t in ipairs(song.tracks) do
-    local tr = tracks[i]
-    local old = tr and not has(tr, synthOf(t)) and builtIn(tr) or {}
-    if #old > 0 and addSynth(tr, t) then
-      for k = #old, 1, -1 do r.TrackFX_Delete(tr, old[k]) end
-      n = n+1
+-- Moves an open song or level from the built-in sounds to the synths. Notes, takes and other
+-- effects stay. Returns how many tracks moved, and how many had to stay.
+function P.switch(cur)
+  local moved, stayed = 0, 0
+  for _, w in ipairs(P.wanted(cur)) do
+    local tr = w[1]
+    local old = not has(tr, w[2].synth) and builtIn(tr) or {}
+    if #old > 0 then
+      if P.addSynth(tr, w[2]) then
+        for k = #old, 1, -1 do r.TrackFX_Delete(tr, old[k]) end
+        -- Into the place of the old sound, before any effects the player added behind it.
+        local last = r.TrackFX_GetCount(tr)-1
+        if old[1] < last-1 then
+          r.TrackFX_CopyToTrack(tr, last-1, tr, old[1], true)
+          r.TrackFX_CopyToTrack(tr, last, tr, old[1]+1, true)
+        end
+        moved = moved+1
+      else stayed = stayed+1 end
     end
   end
-  return n
+  return moved, stayed
 end
 
 local families = {
@@ -277,7 +324,7 @@ function P.build(proj, song)
       r.SetMediaTrackInfo_Value(tr, "D_VOL", min(1.6, max(0, (t.volume or 0.8)/0.8)))
       r.SetMediaTrackInfo_Value(tr, "D_PAN", t.pan)
       if t.mute then r.SetMediaTrackInfo_Value(tr, "B_MUTE", 1) end
-      local ok = addSynth(tr, t)
+      local ok = P.addSynth(tr, wantedBySong(t))
       if t.drums then
         ok = ok or T.addSound(tr, "pc_drums.jsfx")
         for pitch, name in pairs(L.drumNames) do r.SetTrackMIDINoteNameEx(proj, tr, pitch, -1, name) end

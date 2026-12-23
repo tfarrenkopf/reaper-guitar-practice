@@ -2,10 +2,12 @@ desc:Practice Coach to Dexed
 // Sits in front of Dexed on a track of an imported song and changes only what Dexed hears.
 // - Every note goes out on a channel of its own (2 to 16), which Dexed takes as MPE. So a bent
 //   string bends alone while the others ring. Dexed's MPE bend range is 24 half-steps.
-// - The wheel of the song spans twelve half-steps on every channel.
+// - The song's pitch wheel spans wheel_range half-steps on every channel.
 // - Program changes stay behind, because Dexed would swap its sound for one from its own bank.
 // - On guitars and basses, velocity 64 or lower means palm-muted and 40 or lower dead, as in
 //   pc_song.jsfx. Here those become short notes.
+// Practice Coach saves a copy for the levels as pc_dexed_level.jsfx, where the two values under
+// @init differ: those tracks send no program and bend by two half-steps.
 slider1:110<20,400,5>Palm mute length (ms)
 slider2:35<10,200,5>Dead note length (ms)
 
@@ -14,17 +16,19 @@ out_pin:none
 
 @init
 ext_noinit = 1;
+wheel_range = 12;
+plucked = 0;
 // One slot for each channel out: note, channel in, samples left before it ends (-1: no limit), age.
 s_on = 0; s_note = 16; s_from = 32; s_left = 48; s_age = 64; c_bend = 80;
 memset(0, 0, 96);
 i = 0; loop(16, c_bend[i] = 8192; i += 1; );
-clock = 0; plucked = 0;
+clock = 0;
 
 function note_off(at, ch) (
   s_on[ch] ? ( midisend(at, 0x80|ch, s_note[ch], 0); s_on[ch] = 0; clock += 1; s_age[ch] = clock; );
 );
 function send_bend(at, ch) local(v) (
-  v = 8192+floor((c_bend[s_from[ch]]-8192)*0.5+0.5);
+  v = 8192+floor((c_bend[s_from[ch]]-8192)*wheel_range/24+0.5);
   midisend(at, 0xE0|ch, v&127, v>>7);
 );
 // Ends the short notes whose time is up before a point in the block.

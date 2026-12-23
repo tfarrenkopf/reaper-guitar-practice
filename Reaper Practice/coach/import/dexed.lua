@@ -77,13 +77,13 @@ local function plain(name) return (name:lower():gsub("[^%w]", "")) end
 
 -- Every setting of a sound as {parameter name: 0 to 1}. The names are spelled as plain() leaves
 -- them, and hold for Dexed 1.0 and 1.1, which name some of them differently.
-function X.settings(kind)
+function X.settings(kind, gain)
   local p = X.patches[kind]
   local out = {}
   local function set(value, steps, ...)
     for _, name in ipairs({...}) do out[name] = value/steps end
   end
-  set(p.cut, 1, "cutoff") set(0, 1, "resonance") set(p.gain, 1, "output")
+  set(p.cut, 1, "cutoff") set(0, 1, "resonance") set(gain or p.gain, 1, "output")
   set(0, 1, "monomode") set(1, 2, "mastertuneadj")
   set(p.alg-1, 31, "algorithm") set(p.fb, 7, "feedback")
   set(1, 1, "osckeysync") set(24, 48, "transpose")
@@ -108,10 +108,11 @@ function X.settings(kind)
   return out
 end
 
--- Gives a Dexed on a track one of the sounds. Returns how many settings it took.
-function X.load(tr, fx, kind)
+-- Gives a Dexed on a track one of the sounds, at its own loudness or another.
+-- Returns how many settings it took.
+function X.load(tr, fx, kind, gain)
   local r = reaper
-  local settings, n = X.settings(kind), 0
+  local settings, n = X.settings(kind, gain), 0
   for i = 0, r.TrackFX_GetNumParams(tr, fx)-1 do
     local _, name = r.TrackFX_GetParamName(tr, fx, i, "")
     local v = settings[plain(name)]

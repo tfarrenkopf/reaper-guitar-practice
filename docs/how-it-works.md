@@ -101,7 +101,7 @@ What the REAPER project holds:
 The sheet music is drawn from the copy of the Guitar Pro file next to the project, not from the MIDI. Edits to the MIDI change
 the sound, not the page.
 
-The player asked for Dexed on every instrument track and MT Power Drum Kit on the drums. The levels keep the built-in sounds.
+The player asked for Dexed on every instrument track and MT Power Drum Kit on the drums, in the levels as well.
 
 - Each track gets a small JSFX and then the plugin. The JSFX changes only what the plugin hears, so the MIDI item is the same
   with either kind of sound, and `P.switch` can move an older song over by swapping effects.
@@ -112,6 +112,10 @@ The player asked for Dexed on every instrument track and MT Power Drum Kit on th
   A track gets the sound for the program that plays most of its notes.
 - MT Power Drum Kit follows General MIDI except for the hi-hat pedal (65, while 44 is half open), and has no second ride or hand
   percussion. `pc_mtkit.jsfx` moves those to the nearest piece. The map came from a third-party table, not from the maker.
+- The levels bend by two half-steps and send no program, so they use a copy of the filter, `pc_dexed_level.jsfx`, written by
+  `installSounds`. `P.levelTracks` in `project.lua` holds their sounds, set as loud as the built-in ones were.
+- `U.modernize` in `songs.lua` moves an older project over once, when it is open and stopped. It saves only if nothing else was
+  unsaved, after copying the file to `...rpp-before-synths`. The project ExtState `synths` marks it as done.
 - If REAPER doesn't list a plugin, its tracks fall back to `pc_song.jsfx` or `pc_drums.jsfx`, and the coach says so.
 
 A song's name and description are in `name and description.txt` in its folder. The folder and project file keep the name from
@@ -158,5 +162,5 @@ tried with one song (Guitar Pro 6, one clean guitar, 11 bars): the file dialog, 
 section loop, speed-up, Stage and Sheet view and the Songs list work. Not seen there: a song with drums, bass or several parts,
 dropping a file, original pitch, recording over a song, and opening a song that isn't already in a project tab. The rest was checked
 only in the stand-in: 190 Guitar Pro files. Nobody has judged the song sounds by ear. The Dexed sounds and bends were measured
-in the Linux builds of Dexed 1.0.1 and 1.1.1. Dexed, MT Power Drum Kit, the text fields and Switch synths have not been seen
-in REAPER.
+in the Linux builds of Dexed 1.0.1 and 1.1.1. Dexed, MT Power Drum Kit, the text fields and the move to the synths have not been
+seen in REAPER by Claude.

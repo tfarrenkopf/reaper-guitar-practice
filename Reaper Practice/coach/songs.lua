@@ -9,7 +9,8 @@ local L = dofile(here.."import"..sep.."song.lua")
 local P = dofile(here.."import"..sep.."project.lua")(T, L)
 local page = dofile(here.."songpage.lua")(here, E.S)
 local N = dofile(here.."neck.lua")(K, M)
-local U = {soundKinds=P.kinds, soundFile=P.soundFile, load=page.load}
+local U = {soundKinds=P.kinds, soundFile=P.soundFile, levelFilter=P.levelFilter, levelTracks=P.levelTracks,
+  addSynth=P.addSynth, missingForLevels=P.missingForLevels, load=page.load}
 local floor, max, min = math.floor, math.max, math.min
 local fmt = string.format
 local EXT = E.EXT
@@ -211,6 +212,43 @@ function U.open(name)
   return true
 end
 
+-- Moves the open song or level to the synths, and saves it if nothing else was unsaved.
+function U.switch()
+  local cur = E.cur()
+  local ok, err = T.installSounds()
+  if not ok then E.say(err) return end
+  local proj = cur.project
+  local _, path = r.EnumProjects(-1, "")
+  local clean = path ~= "" and r.IsProjectDirty(proj) == 0
+  r.Undo_BeginBlock2(proj)
+  local moved, stayed = P.switch(cur)
+  if stayed == 0 and #P.missingFor(cur) == 0 then r.SetProjExtState(proj, EXT, "synths", "1") end
+  r.Undo_EndBlock2(proj, "Practice Coach: play through Dexed and MT Power Drum Kit", -1)
+  if moved == 0 then E.say("The synths did not load. Restart REAPER and try again.") return end
+  r.MarkProjectDirty(proj)
+  if clean then                                           -- with a copy of the file as it was
+    local keep = path.."-before-synths"
+    local data = not r.file_exists(keep) and contents(path)
+    local f = data and io.open(keep, "wb")
+    if f then f:write(data) f:close() end
+    r.Main_SaveProject(proj, false)
+  end
+  E.say(clean and "This now plays through Dexed and MT Power Drum Kit."
+    or "This now plays through Dexed and MT Power Drum Kit. Save the project in REAPER to keep it.")
+end
+
+-- Runs on every frame. Projects made before the synths came move over once, when they are open
+-- and stopped. The mark in the project keeps a player's own choice to go back.
+local looked
+function U.modernize()
+  local cur = E.cur()
+  if looked == cur or not (cur.workout or cur.song) or E.playing() then return end
+  looked = cur
+  P.lookAgain()
+  local _, done = r.GetProjExtState(cur.project, EXT, "synths")
+  if done == "" and P.canSwitch(cur) then U.switch() end
+end
+
 ---------------------------------------------------------------- importing
 
 local function titleOf(song, file)
@@ -308,6 +346,7 @@ local function build()
   writeInfo(name, info)
   tellProject(proj, info)
   r.SetProjExtState(proj, EXT, "song", name)
+  if #P.missing(p.song) == 0 then r.SetProjExtState(proj, EXT, "synths", "1") end
   r.SetProjExtState(proj, EXT, "songfile", file)
   r.SetProjExtState(proj, EXT, "songshift", tostring(p.shift))
   r.SetProjExtState(proj, EXT, "songpart", tostring(p.part or 0))
@@ -553,15 +592,8 @@ local function saveInfo()
   leaveInfo()
 end
 local function switchSounds()
-  local cur = E.cur()
   if E.playing() then E.stop() end
-  local ok, err = T.installSounds()
-  if not ok then E.say(err) return end
-  r.Undo_BeginBlock2(cur.project)
-  local n = P.switch(cur.song, cur.tracks)
-  r.Undo_EndBlock2(cur.project, "Practice Coach: play the song through Dexed and MT Power Drum Kit", -1)
-  E.say(n == 0 and "The synths did not load. Restart REAPER and try again."
-    or fmt("%d track%s switched. Save the project in REAPER to keep it.", n, n == 1 and "" or "s"))
+  U.switch()
 end
 local function songInfo()
   if not editing then U.enterList() return end
@@ -575,7 +607,7 @@ local function songInfo()
   field("Description", editing.info, "about", x+14, y+38, pw-28, "Anything you want to remember")
   K.button("Save", x+pw-96, y+68, saveInfo, {w=82, h=24, on=true, color="gold", id="save"})
   local cur = E.cur()
-  if song() and cur.name == editing.folder and P.canSwitch(cur.song, cur.tracks) then
+  if song() and cur.name == editing.folder and P.canSwitch(cur) then
     y = y+114
     K.panel(x, y, pw, 62, "gold")
     K.wrap("This song still uses the built-in sounds. Switching keeps its notes and your recordings.", x+14, y+12, pw-150, "bone", 3)
