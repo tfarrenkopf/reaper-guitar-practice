@@ -177,6 +177,10 @@ return function(xml, harmonic)
           t.staves[2] = t.staves[1]                        -- a piano on two staves
         end
       end
+      local first = t.staves[1]
+      for _, s in ipairs(t.staves) do
+        s.other = s.tuning and first.tuning and (table.concat(s.tuning, " ") ~= table.concat(first.tuning, " ") or s.capo ~= first.capo)
+      end
       t.tuning, t.capo = not t.drums and t.staves[1].tuning or nil, t.staves[1].capo
       raw.tracks[#raw.tracks+1] = t
     end
@@ -199,6 +203,10 @@ return function(xml, harmonic)
       if n.pitch <= 0 or n.pitch > 127 then n.pitch = 38 end
     elseif string and fret and staff.tuning and staff.tuning[#staff.tuning-string] then
       n.string, n.fret = #staff.tuning-string, fret
+      if staff.other then                                  -- only the first staff's strings are kept: this one needs its pitch
+        n.pitch = staff.tuning[n.string]+(staff.capo or 0)+fret
+        n.string, n.fret = nil, nil
+      end
     elseif p.Midi then n.pitch = number(p.Midi, "Number")
     elseif p.Tone then n.pitch = (p.Octave and number(p.Octave, "Number") or 0)*12+(number(p.Tone, "Step") or 0) end
     if not n.fret and not n.pitch then return end

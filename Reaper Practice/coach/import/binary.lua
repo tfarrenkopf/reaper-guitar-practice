@@ -37,7 +37,11 @@ return function(data, harmonic)
     return s
   end
   local function fixed(size) local n = u8() return text(chars(size):sub(1, n)) end
-  local function long() skip(4) return text(chars(u8())) end                -- length in both an int and a byte
+  local function long()                                    -- length in both an int, which counts the byte too, and a byte
+    local whole, n = i32()-1, u8()
+    if whole > 255 and whole&255 == n then n = whole end   -- too long for the byte
+    return text(chars(n))
+  end
   local function plain() return text(chars(i32())) end                      -- length in an int
   local function short() local n = i32() skip(1) return text(chars(math.max(0, n-1))) end
   local function count(n, most) if n < 0 or n > most then error("damaged file") end return n end

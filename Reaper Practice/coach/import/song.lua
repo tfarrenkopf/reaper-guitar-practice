@@ -38,11 +38,14 @@ function L.read(data)
   if #data < 40 then return nil, "This file is empty." end
   -- A download that broke off can have the right size, with nothing but zeros where the rest should be.
   if not data:sub(-32):find("[^%z]") or data:find(hole, 1, true) then return nil, "Part of this file is missing. It may not be fully downloaded." end
+  local locked
   local ok, raw = pcall(function()
     if data:sub(2, 19) == "FICHIER GUITAR PRO" then return readBinary(data, harmonicAt) end
     local xml = container.gpif(data)
-    return xml and readGpif(xml, harmonicAt)
+    locked = xml and not xml:find("<GPIF", 1, true) and data:find("editLocked", 1, true) ~= nil
+    return xml and not locked and readGpif(xml, harmonicAt)
   end)
+  if locked then return nil, "This file is locked with a password. Unlock it in Guitar Pro, save it and import it again." end
   if not ok then return nil, "This Guitar Pro file could not be read: "..tostring(raw):gsub("^.-:%d+: ", "").."." end
   if not raw then
     if data:find("<gpx", 1, true) then return nil, "This .gpx is a GPS track, not a Guitar Pro song." end
@@ -162,6 +165,8 @@ local function playOrder(bars)
     end
     return true
   end
+  local repeats = false                                   -- without a repeat sign, endings mean nothing
+  for _, bar in ipairs(bars) do repeats = repeats or bar.close ~= nil end
   local i, start, pass, ending = 1, 1, 1, nil
   local over = false                                      -- the repeat is finished: endings no longer choose
   local taken, jump = {}, nil
@@ -169,7 +174,7 @@ local function playOrder(bars)
   while i <= n and #order < 6000 do
     local bar = bars[i]
     if bar.open and i ~= start then start, pass, ending, done, over = i, jump and lastPass(i) or 1, nil, {}, false end
-    ending = not over and (bar.endings or ending) or nil
+    ending = repeats and not over and (bar.endings or ending) or nil
     local play = not ending or ending&(1<<(pass-1)) ~= 0
     if play then order[#order+1] = {bar=i, pass=pass} end
     local go = i+1
