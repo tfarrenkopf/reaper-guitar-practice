@@ -20,6 +20,7 @@ Everything the player needs is in `Reaper Practice/`.
 | `coach/screens.lua` | The game's screens: title, map, stage, trophies, options, help |
 | `Practice Coach.lua`, `coach/rename.lua` | The old name of the app: opens the new file, and renames a toolbar button from before |
 | `coach/record.lua` | Record and play: which track is armed, and the screen that asks |
+| `coach/tuning.lua` | The player's tuning: where it is kept, and the screen that sets it |
 | `coach/library.lua` | The library: its list of songs, search, copies, and importing whole folders |
 | `coach/import/describe.lua` | A song's name and description, from its folders, file name and music |
 | `coach/songs.lua` | Imported songs: the library screen, the import screen, the practice screen and its transport |
@@ -28,7 +29,7 @@ Everything the player needs is in `Reaper Practice/`.
 | `coach/import/gpif.lua`, `binary.lua` | Read Guitar Pro 6 to 8, and 3 to 5, into the same tables |
 | `coach/import/song.lua` | Writes out repeats, works out pitches, times, tempo map, sections and MIDI |
 | `coach/import/project.lua` | Lays the song out as a REAPER project |
-| `coach/import/bake.lua` | Fits a track's MIDI to Dexed or MT Power Drum Kit |
+| `coach/import/bake.lua` | Fits a track's MIDI to Dexed or MT Power Drum Kit, and moves its pitch |
 | `coach/import/dexed.lua` | Dexed sounds, one for each kind of instrument |
 | `coach/pixel.lua` | Pixel art, pixel type, panels, buttons |
 | `coach/neck.lua` | Fretboard and chord boxes |
@@ -148,6 +149,21 @@ must match `kind_of` in the synth.
 `L.fit` compares the practice track with the player's guitar. If only the pitch differs, the import screen offers to move the
 whole song but the drums. Drop tunings keep their lowest string, and the screen says what to tune it to.
 
+The player's guitar is `L.guitar`, read from the ExtState `tuning` (six MIDI pitches, highest string first). C standard is the default.
+
+**Pitch** moves the band while it plays. The frets stay as they are, so it is for a guitar in another tuning, not for another key on
+the same guitar.
+
+- `F.move` in `bake.lua` rewrites the notes of every take but the drums, with the strings and tuning that Guitar Tab View reads. Each
+  take keeps how far it was moved in `P_EXT:PRACTICE_MOVED_V1`. REAPER's undo takes that along, and `U.pitchWatch` puts the page right.
+- A song's page is built again at the new pitch, so its key, notes and chord names are the real ones. `songshift` stays what the
+  song was built with. `songtuning` is the player's tuning when the pitch was last chosen.
+- A level's page stays written in C standard, as is usual for guitars tuned up or down, and says what it sounds in. The explanations
+  name notes and strings, so they stay right. Guitar Tab View shows the real pitch.
+- Levels follow the player's tuning by themselves, unless the player moved one (project ExtState `pitch` is then `own`). Songs that
+  were built before stay as they are, and the coach says so when one no longer fits.
+- Recordings don't move.
+
 Not carried over: lyrics, turns, mordents and rasgueados, effect settings and amp sounds, and the audio track of Guitar
 Pro 8 files. Drums and tracks without frets play, but have no sheet music. Only the upper staff of a two-staff track is drawn.
 
@@ -156,7 +172,7 @@ Speed is REAPER's play rate, because a song can have many tempo markers. Playing
 ## Saved data
 
 Player data lives in REAPER's ExtState, section `PracticeCoach`: `xp`, `clean_*`, `piece_*`, `medal_*`, `window`, `dock`,
-`view`, `last`, `take` and more. Projects carry `workout`, `level`, `version` and `clean` as project ExtState, and each track has a
+`view`, `last`, `take`, `takepitch`, `tuning` and more. Projects carry `workout`, `level`, `version` and `clean` as project ExtState, and each track has a
 `P_EXT:PracticeCoach` role. Songs carry `song`, `songfile`, `songshift` and `songpart` instead of `workout` and `level`. Renaming a key or a workout's `key` loses the player's progress.
 
 Finishing loops or pieces while testing in someone's REAPER adds XP to their real score.

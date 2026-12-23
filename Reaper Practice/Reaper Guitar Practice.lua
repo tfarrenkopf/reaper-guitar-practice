@@ -1,11 +1,11 @@
 -- @description Reaper Guitar Practice
--- @version 2.6.0
+-- @version 2.7.0
 -- @about
 --   Play-along guitar workouts in C standard, as a game in one window. Builds a
 --   REAPER project for each level, then shows the music, the neck and the reason
 --   for each part. It also imports Guitar Pro songs.
 local r = reaper
-local VERSION = "2.6.0"
+local VERSION = "2.7.0"
 local TITLE = "Reaper Guitar Practice"
 local EXT = "PracticeCoach"                               -- the old name: progress and projects are kept under it
 local here = debug.getinfo(1, "S").source:match("^@(.*[/\\])") or ""
@@ -282,6 +282,7 @@ local function attach()
   if songfile ~= "" then
     if cur.project ~= proj or cur.songfile ~= songfile then
       cur = songs.attach(proj)
+      ui.pitch = nil
       st.result = nil
     end
     return
@@ -300,6 +301,7 @@ local function attach()
   local _, clean = r.GetProjExtState(proj, EXT, "clean")
   cur.clean = math.max(tonumber(clean) or 0, G.clean(cur.workout))
   st.section, st.passes, st.lastQN, st.result = 1, 0, nil, nil
+  ui.pitch = nil
   st.notes = "all"
   cur.needSelect = true
 end
@@ -423,6 +425,7 @@ local function sendTake()
   local late = math.max(0, best.a-from)
   local offset = r.GetMediaItemTakeInfo_Value(best.take, "D_STARTOFFS")+math.max(0, from-best.a)*rate
   r.SetExtState(EXT, "take", string.format("%.4f|%.6f|%.6f|%.6f|%s", tempo, late*rate, offset, most*rate, file), true)
+  r.SetExtState(EXT, "takepitch", tostring(songs.pitch()), true)
   say("Your take is ready. Open Lead level 8 and press Use my rhythm take.")
 end
 
@@ -434,6 +437,7 @@ local function useTake()
   if playing() then stop() end
   local proj, sec = cur.project, cur.workout.sections[#cur.workout.sections]
   setTempo(tonumber(tempo))
+  songs.setPitch(tonumber(r.GetExtState(EXT, "takepitch")) or 0)   -- a recording doesn't move, so the band goes to it
   if not cur.take then cur.take = addTrack(proj, "My rhythm take", {90,200,160}, "take") end
   for i = r.CountTrackMediaItems(cur.take)-1, 0, -1 do
     r.DeleteTrackMediaItem(cur.take, r.GetTrackMediaItem(cur.take, i))
@@ -510,6 +514,7 @@ songs = dofile(here.."coach"..sep.."songs.lua")(E, here.."coach"..sep, {addTrack
   addItem=addItem, addNote=addNote, installSounds=installSounds, version=VERSION})
 E.songs = songs
 E.rec = dofile(here.."coach"..sep.."record.lua")(E, {addTrack=addTrack})
+E.tuning = dofile(here.."coach"..sep.."tuning.lua")(E)
 local screens = dofile(here.."coach"..sep.."screens.lua")(E, here.."coach"..sep)
 
 local function saved(k, default) local v = r.GetExtState(EXT, k) return v == "" and default or v end
@@ -526,6 +531,7 @@ local function frame()
   lastTime = now
   attach()
   songs.modernize()
+  songs.pitchWatch()
   follow()
   E.rec.follow()
   if (cur.workout or cur.song) and playing() then G.playing(dt) end

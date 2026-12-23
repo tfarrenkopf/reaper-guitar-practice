@@ -51,6 +51,10 @@ PLAYING
 - Notes: All, Home only, Hidden. This is for playing from memory.
 - Clean pass: press it after a clean run at the target tempo. Two in a row and
   you are ready for the next level.
+- Is your guitar not in C standard? Set your tuning under Options. Imported
+  songs and the levels are then moved in pitch until their frets fit it.
+- Pitch moves the band up or down while it plays. The frets stay the same.
+  My tuning brings it back to fit your guitar. Keys: [ and ].
 - To record yourself, press Record. Your guitar goes on My guitar, or pick
   another track. Record and play plays the band from the count-in, records that
   track only, and stops at the end of the part.
@@ -69,7 +73,7 @@ GUITAR PRO SONGS
 - Name and Description are yours to change. Click one and type. Edit, in the
   Library or next to an open song, changes them later.
 - Click the track you want to practice. If its frets fit your guitar at another
-  pitch, "My tuning" moves the whole band to C standard. "Original pitch"
+  pitch, "My tuning" moves the whole band to fit yours. "Original pitch"
   leaves the song where it was written.
 - Build it makes a REAPER project: one named track per instrument, on its own
   MIDI channel, with a sound, the tempo map and a region for each section. It

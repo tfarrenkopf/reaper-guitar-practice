@@ -646,6 +646,11 @@ local function refresh(force)
   s.coach = role ~= nil and role ~= ""
   -- Practice Coach takes are in C minor. Fixed here so projects built earlier read right too.
   if s.coach and #s.keySignatures == 0 and not s.scaleSignature then s.scaleSignature = -3 end
+  local _, moved = r.GetSetMediaItemTakeInfo_String(take,"P_EXT:PRACTICE_MOVED_V1","",false)
+  if s.coach and s.scaleSignature and tonumber(moved) then   -- the coach moved the pitch, so the key moves too
+    s.scaleSignature = (s.scaleSignature+7*math.tointeger(tonumber(moved)))%12
+    if s.scaleSignature > 5 then s.scaleSignature = s.scaleSignature-12 end
+  end
   -- Palm mutes and dead notes that were made short for the synth are read at their written length.
   local _, fitted = r.GetSetMediaItemTakeInfo_String(take,"P_EXT:PRACTICE_FITTED_V1","",false)
   if fitted ~= "" then

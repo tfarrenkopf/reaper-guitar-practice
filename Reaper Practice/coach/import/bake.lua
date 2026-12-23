@@ -226,4 +226,62 @@ function F.track(tr, how)
   return count
 end
 
+---------------------------------------------------------------- moving the pitch
+
+local MOVED = "P_EXT:PRACTICE_MOVED_V1"                   -- how many half-steps a take's notes were moved since it was written
+local TUNING, ROOTS = "P_EXT:GUITAR_TAB_TUNING_V1", "P_EXT:GUITAR_TAB_ROOTS_V1"
+function F.moved(take)
+  local _, mark = reaper.GetSetMediaItemTakeInfo_String(take, MOVED, "", false)
+  return tonumber(mark) or 0
+end
+-- Moves every MIDI take on these tracks to be target half-steps from how it was written. The strings,
+-- tuning and chord roots for Guitar Tab View move along. names(track, take) gives new chord names by tick.
+-- Changes nothing and returns false if a note would leave the MIDI range.
+function F.move(tracks, target, names)
+  local r = reaper
+  local jobs, pools = {}, {}
+  for _, tr in ipairs(tracks) do
+    for i = 0, r.CountTrackMediaItems(tr)-1 do
+      local item = r.GetTrackMediaItem(tr, i)
+      for t = 0, r.CountTakes(item)-1 do
+        local take = r.GetTake(item, t)
+        local by = take and r.TakeIsMIDI(take) and target-F.moved(take) or 0
+        if by ~= 0 then
+          local job = {take=take, by=by}
+          jobs[#jobs+1] = job
+          local _, chunk = r.GetItemStateChunk(item, "", false)
+          local pool = r.CountTakes(item) == 1 and chunk:match("POOLEDEVTS (%b{})")
+          if not (pool and pools[pool]) then              -- items that share their notes move once
+            if pool then pools[pool] = true end
+            local ok, data = r.MIDI_GetAllEvts(take, "")
+            if not ok then return false end
+            local events, chords = decode(data), names and names(tr, take) or {}
+            for _, e in ipairs(events) do
+              local a, b = e.msg:byte(1, 2)
+              if a and (a&0xF0 == 0x80 or a&0xF0 == 0x90 or a&0xF0 == 0xA0) then
+                if b+by < 0 or b+by > 127 then return false end
+                e.msg = string.char(a, b+by)..e.msg:sub(3)
+              elseif a == 0xFF and b == 1 and chords[e.tick] then e.msg = "\xFF\1"..chords[e.tick] end
+            end
+            job.data = encode(events)
+          end
+        end
+      end
+    end
+  end
+  for _, job in ipairs(jobs) do
+    local take, by = job.take, job.by
+    if job.data then r.MIDI_SetAllEvts(take, job.data) r.MIDI_Sort(take) end
+    local function change(key, pattern, to)
+      local _, s = r.GetSetMediaItemTakeInfo_String(take, key, "", false)
+      if s ~= "" then r.GetSetMediaItemTakeInfo_String(take, key, (s:gsub(pattern, to)), true) end
+    end
+    change(STRINGS, "(%d+):(%d+):(%d+)=", function(tick, pitch, chan) return tick..":"..(math.tointeger(tonumber(pitch))+by)..":"..chan.."=" end)
+    change(TUNING, "%d+", function(pitch) return tostring(math.tointeger(tonumber(pitch))+by) end)
+    change(ROOTS, "=(%d+)", function(root) return "="..(math.tointeger(tonumber(root))+by)%12 end)
+    r.GetSetMediaItemTakeInfo_String(take, MOVED, tostring(target), true)
+  end
+  return true
+end
+
 return F

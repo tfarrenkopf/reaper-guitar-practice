@@ -29,8 +29,8 @@ for wi,W in ipairs(M.workouts) do for L,w in ipairs(W.levels) do
  assert(G.stars(w)==1) assert(G.xp>xp+60) press("result1") assert(p.ext.clean=="1") key(string.byte("c")) assert(p.ext.clean=="2" and G.stars(w)==3)
  press(L==8 and "result1" or "result2")
  if id=="rhythm8" then press("world1") press("level8") press("start") press("section4") press("rec") press("recordplay") assert(CALLS[#CALLS]==1013 and p.rec and by.mine.v.I_RECARM==1) press("play") local s=w.sections[#w.sections] press("more") os.execute("touch '"..TMP.."/take.wav'")
-  local it={v={D_POSITION=(s.startQN-2)*.5,D_LENGTH=(s.endQN-s.startQN+4)*.5},take={v={D_PLAYRATE=1,D_STARTOFFS=0},src=TMP.."/take.wav"}} table.insert(p.tracks[1].items,it) press("option6") assert(ES.take) press("back") press("map") end
- if id=="lead8" then press("world3") press("level8") press("start") press("more") press("option6") assert(#p.tracks[#p.tracks].items==1) press("back") press("section4") press("play") S() S() assert(by.backing.v.B_MUTE==1) press("play") key(27) end
+  local it={v={D_POSITION=(s.startQN-2)*.5,D_LENGTH=(s.endQN-s.startQN+4)*.5},take={v={D_PLAYRATE=1,D_STARTOFFS=0},src=TMP.."/take.wav"}} table.insert(p.tracks[1].items,it) press("option7") assert(ES.take) press("back") press("map") end
+ if id=="lead8" then press("world3") press("level8") press("start") press("more") press("option7") assert(#p.tracks[#p.tracks].items==1) press("back") press("section4") press("play") S() S() assert(by.backing.v.B_MUTE==1) press("play") key(27) end
 end end
 key(27) press("trophies") S(nil,TMP.."/al_trophies.txt")
 local m=0 for _,x in ipairs(G.medals) do if G.has(x) then m=m+1 end end

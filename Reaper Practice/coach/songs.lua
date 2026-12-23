@@ -9,7 +9,7 @@ local L = dofile(here.."import"..sep.."song.lua")
 local P = dofile(here.."import"..sep.."project.lua")(T, L)
 local page = dofile(here.."songpage.lua")(here, E.S)
 local N = dofile(here.."neck.lua")(K, M)
-local U = {soundKinds=P.kinds, soundFile=P.soundFile, fit=P.fit, levelTracks=P.levelTracks,
+local U = {lib=L, soundKinds=P.kinds, soundFile=P.soundFile, fit=P.fit, levelTracks=P.levelTracks,
   addSynth=P.addSynth, missingForLevels=P.missingForLevels, load=page.load}
 local floor, max, min = math.floor, math.max, math.min
 local fmt = string.format
@@ -239,23 +239,27 @@ local function prepare(shift)
   p.song = L.build(p.raw, {shift=shift})
 end
 
+-- Moves the song on the import screen to the player's tuning, which may just have changed.
+function U.refit()
+  local p = pending
+  if not p then return end
+  p.fit, p.low = nil, nil
+  if p.song.part then p.fit, p.low = L.fit(p.song.tracks[p.song.part]) end
+  prepare(p.fit or 0)
+end
+
 -- Shows what is in a file. song is its place in the library, if it has one already.
 local function present(file, data, song)
   local raw, err = L.read(data)
   if not raw then E.say(err) return end
   pending = {file=file, data=data, raw=raw, print=B.print(raw), folder=song and song.folder}
-  local ok, trouble = pcall(prepare, 0)
-  if ok and pending.song.part then
-    pending.fit, pending.low = L.fit(pending.song.tracks[pending.song.part])
-    if pending.fit and pending.fit ~= 0 then ok, trouble = pcall(prepare, pending.fit) end
-  end
+  local ok, trouble = pcall(function() prepare(0) pending.part = pending.song.part U.refit() end)
   if not ok then
     r.ShowConsoleMsg("Reaper Guitar Practice could not read "..file..":\n"..tostring(trouble).."\n")
     pending = nil
     E.say("Something in this file could not be read. See the console window.")
     return
   end
-  pending.part = pending.song.part
   pending.info = song and {title=song.title, about=song.about}
     or {title=tidy(titleOf(pending.song, file)), about=tidy(pending.song.artist or "")}
   typing = nil
@@ -317,6 +321,7 @@ local function choose()
   if ok and path ~= "" then U.offer(path) end
 end
 
+local asked                                               -- the pitch chosen for a song that was imported before
 local function build()
   local p = pending
   local info = {title=tidy(p.info.title), about=tidy(p.info.about)}
@@ -333,6 +338,7 @@ local function build()
         if (folder:sub(-#original) == original) == stays then
           if writeInfo(folder, info) and U.open(folder) then
             tellProject(r.EnumProjects(-1, ""), info)
+            asked = p.shift
             E.say("You imported this song before, so your own copy is open.")
           end
           pending = nil
@@ -372,6 +378,7 @@ local function build()
   if #P.missing(p.song) == 0 then r.SetProjExtState(proj, EXT, "synths", "2") end
   r.SetProjExtState(proj, EXT, "songfile", file)
   r.SetProjExtState(proj, EXT, "songshift", tostring(p.shift))
+  r.SetProjExtState(proj, EXT, "songtuning", table.concat(L.guitar, ","))
   r.SetProjExtState(proj, EXT, "songpart", tostring(p.part or 0))
   r.SetProjExtState(proj, EXT, "version", T.version)
   r.Main_SaveProjectEx(proj, dir..sep..name..".rpp", 8)   -- 8: the tab becomes this file
@@ -406,7 +413,8 @@ function U.attach(proj)
   end
   local _, shift = r.GetProjExtState(proj, EXT, "songshift")
   local _, part = r.GetProjExtState(proj, EXT, "songpart")
-  local ok, song = pcall(L.build, raw, {shift=tonumber(shift) or 0})
+  cur.raw, cur.shift = raw, tonumber(shift) or 0          -- the pitch it was built at, in half-steps from the file
+  local ok, song = pcall(L.build, raw, {shift=cur.shift})
   if not ok then E.say("The Guitar Pro file in this song's folder could not be read.") return cur end
   if not B.get(name) then B.refresh() end
   local known = B.get(name)
@@ -422,7 +430,139 @@ function U.attach(proj)
   for i, t in ipairs(song.tracks) do if t.open and not t.drums and #t.notes > 0 then sg.parts[#sg.parts+1] = i end end
   sg.part = song.part
   for _, i in ipairs(sg.parts) do if i == tonumber(part) then sg.part = i end end
+  cur.moved = P.moved(cur)
+  if cur.moved ~= 0 then cur.song = L.build(raw, {shift=cur.shift+cur.moved}) end
+  local _, tuned = r.GetProjExtState(proj, EXT, "songtuning")
+  local fit = sg.part and L.fit(cur.song.tracks[sg.part])
+  if fit and cur.song.shift ~= 0 and fit ~= cur.song.shift and (tuned ~= "" and tuned or "60,55,51,46,41,36") ~= table.concat(L.guitar, ",") then
+    E.say("This song was moved for another tuning. Press Pitch, then My tuning, to fit yours.")
+  end
   return cur
+end
+
+---------------------------------------------------------------- pitch, for songs and levels
+
+local function noteOff() if E.playing() then r.Main_OnCommand(40345, 0) end end   -- Send all notes off to all plug-ins
+local function steps(n) return fmt("%d half-step%s", math.abs(n), math.abs(n) == 1 and "" or "s") end
+local LEVEL = {60, 55, 51, 46, 41, 36}                    -- how the levels are written
+
+-- Half-steps from how the song or level is written, and what fits the player's guitar, if anything does.
+function U.pitch()
+  local cur = E.cur()
+  return (cur.shift or 0)+(cur.moved or 0)
+end
+function U.pitchFit()
+  local cur = E.cur()
+  if cur.song then return sg.part and L.fit(cur.song.tracks[sg.part]) end
+  return L.fit({tuning=LEVEL})
+end
+-- The tuning that makes the frets on the page right.
+function U.tuningNow()
+  local cur = E.cur()
+  local open = {}
+  if cur.song then
+    local t = cur.song.tracks[sg.part]
+    if not (t and t.open) then return end
+    open = t.open
+  else for s, p in ipairs(LEVEL) do open[s] = p+(cur.moved or 0) end end
+  return L.tuningName({tuning=open})
+end
+-- quiet: the coach does it by itself, so nothing is said and the project is saved if it was saved before.
+function U.setPitch(to, quiet)
+  local cur = E.cur()
+  if not cur.workout and not cur.song or E.recording() then return end
+  local fit = U.pitchFit() or 0
+  to = max(min(-12, fit), min(max(12, fit), to))
+  if to == U.pitch() then return end
+  local proj, by = cur.project, to-(cur.shift or 0)
+  local song
+  if cur.song then
+    local ok, made = pcall(L.build, cur.raw, {shift=to})
+    if not ok then return end
+    song = made
+  end
+  local _, path = r.EnumProjects(-1, "")
+  local clean = quiet and path ~= "" and r.IsProjectDirty(proj) == 0
+  r.Undo_BeginBlock2(proj)
+  local ok = P.move(cur, by, song)
+  r.Undo_EndBlock2(proj, "Reaper Guitar Practice: move the pitch", -1)
+  if not ok then                                          -- building a song changes the file's notes, so go back
+    if song then cur.song = L.build(cur.raw, {shift=U.pitch()}) sg.secId = nil end
+    E.say("That is as far as this can move.")
+    return
+  end
+  noteOff()
+  cur.moved = by
+  if song then
+    cur.song, sg.secId = song, nil
+    r.SetProjExtState(proj, EXT, "songtuning", table.concat(L.guitar, ","))
+  end
+  r.MarkProjectDirty(proj)
+  if clean then r.Main_SaveProject(proj, false) end
+  if quiet then return end
+  if not song then r.SetProjExtState(proj, EXT, "pitch", to == U.pitchFit() and "" or "own") end
+  local tuning = U.tuningNow()
+  E.say((to == 0 and "The band is at its written pitch." or "The band is "..steps(to)..(to < 0 and " down." or " up."))
+    ..(tuning and " The frets fit "..tuning.."." or ""))
+end
+function U.pitchBy(n) U.setPitch(U.pitch()+n) end
+function U.pitchMine()
+  local fit = U.pitchFit()
+  if not fit then E.say("Your tuning can't play these frets at any pitch.") return end
+  if fit == U.pitch() then
+    if E.cur().workout then r.SetProjExtState(E.cur().project, EXT, "pitch", "") end
+    E.say("This already fits your guitar.") return
+  end
+  U.setPitch(fit)
+end
+-- Levels follow the player's tuning, unless the player moved one. tell: also say what to tune.
+function U.matchLevel(tell)
+  local cur = E.cur()
+  if not cur.workout then return end
+  local _, own = r.GetProjExtState(cur.project, EXT, "pitch")
+  local fit, low = L.fit({tuning=LEVEL})
+  if own == "" then U.setPitch(fit or 0, true) end
+  if not tell then return end
+  if not fit then E.say("Your tuning can't play the levels' frets, so the band stays in C standard.")
+  elseif low then E.say("The levels need your lowest string at "..L.noteName(low)..".") end
+end
+
+-- The row of controls that Pitch opens in place of the usual ones.
+function U.pitchButton(x, y)
+  local n = U.pitch()
+  return K.button("Pitch: "..(n > 0 and "+" or "")..n, x, y, function() ui.pitch, K.focus = true, "pitchup" end, {id="pitch"})
+end
+function U.pitchRow(x, y)
+  local n, fit = U.pitch(), U.pitchFit()
+  K.text("Pitch", x, y+5, "gold")
+  local bx = K.button("Down", x+38, y, function() U.pitchBy(-1) end, {id="pitchdown"})
+  K.text((n > 0 and "+" or "")..n, bx+14, y+5, "bone", nil, "center")
+  bx = K.button("Up", bx+32, y, function() U.pitchBy(1) end, {id="pitchup"})
+  bx = K.button("My tuning", bx+4, y, U.pitchMine, {id="pitchmine", on=fit == n, color="gold"})
+  bx = K.button("As written", bx, y, function() U.setPitch(0) end, {id="pitchzero", on=n == 0, color="gold"})
+  K.button("Done", bx+4, y, function() ui.pitch, K.focus = nil, "pitch" end, {id="pitchdone"})
+end
+-- Runs on every frame. Puts the page right after an undo in REAPER, and sets the pitch that was
+-- chosen on the import screen for a song that was here already.
+function U.pitchWatch()
+  local cur = E.cur()
+  if not cur.workout and not cur.song then return end
+  if asked and cur.song then
+    local to = asked
+    asked = nil
+    if to ~= U.pitch() then U.setPitch(to) end
+  end
+  local count = r.GetProjectStateChangeCount(cur.project)
+  if cur.count == count then return end
+  cur.count = count
+  local moved = P.moved(cur)
+  if cur.moved == nil then                                -- a level that was just opened
+    cur.moved = moved
+    U.matchLevel(true)
+  elseif moved ~= cur.moved then
+    cur.moved = moved
+    if cur.song then cur.song = L.build(cur.raw, {shift=cur.shift+moved}) sg.secId = nil end
+  end
 end
 
 local function song() return E.cur().song end
@@ -940,9 +1080,12 @@ local function import()
   y = K.h-foot-6
   K.panel(x, y, pw, foot-4, "gold")
   local bw = 118
+  local mine = L.tuningName({tuning=L.guitar})
+  local function change(bx, by) K.button("Change", bx, by, function() typing = nil E.tuning.open() end, {id="tuning"}) end
   if p.fit and p.fit ~= 0 then
-    local bx = K.button("My tuning: C standard", x+14, y+10, function() prepare(p.fit) end, {id="mine", on=p.shift ~= 0, color="gold"})
-    K.button("Original pitch", bx, y+10, function() prepare(0) end, {id="original", on=p.shift == 0, color="gold"})
+    local bx = K.button("My tuning: "..mine, x+14, y+10, function() prepare(p.fit) end, {id="mine", on=p.shift ~= 0, color="gold"})
+    bx = K.button("Original pitch", bx, y+10, function() prepare(0) end, {id="original", on=p.shift == 0, color="gold"})
+    change(bx, y+10)
     local n = math.abs(p.fit)
     local text = p.shift ~= 0
       and fmt("The whole band moves %s %d half-step%s, so every fret number is right on your guitar.", p.fit < 0 and "down" or "up", n, n == 1 and "" or "s")
@@ -950,11 +1093,13 @@ local function import()
     K.wrap(text, x+14, y+36, pw-bw-44, "bone", 2)
     if p.shift ~= 0 and p.low then K.text("Tune your lowest string to "..L.noteName(p.low)..".", x+14, y+66, "gold") end
   elseif p.fit then
-    K.text("The frets already fit your guitar in C standard.", x+14, y+14, "bone")
+    K.text("The frets already fit your guitar in "..mine..".", x+14, y+14, "bone")
     if p.low then K.text("Tune your lowest string to "..L.noteName(p.low)..".", x+14, y+32, "gold") end
+    change(x+14, y+52)
   else
-    K.wrap(p.part and "This part uses a tuning that a six-string in C standard can't copy, so the song stays at its original pitch."
+    K.wrap(p.part and "This part uses a tuning that a six-string in "..mine.." can't copy, so the song stays at its original pitch."
       or "No track here has frets, so there is no sheet music. The band still gets built.", x+14, y+14, pw-bw-44, "bone", 3)
+    if p.part then change(x+14, y+52) end
   end
   K.button("Build it", x+pw-bw-12, y+20, build, {w=bw, h=34, on=true, color="gold", id="build"})
   if not K.focus then K.focus = "build" end
@@ -1030,14 +1175,16 @@ local function stage()
 
   y = y+24
   bx = x
-  if t then
-    bx = K.button("Part: "..fitText(t.name, max(60, right-x-370)), bx, y, nextPart, {id="part"})
+  if ui.pitch then U.pitchRow(x, y)
+  elseif t then
+    bx = K.button("Part: "..fitText(t.name, max(60, right-x-430)), bx, y, nextPart, {id="part"})
     bx = K.button("Part's sound: "..(muted() and "Off" or "On"), bx, y, function() setMuted(not muted()) end, {id="mute"})
     bx = K.button("Notes: "..(sg.notes == "all" and "All" or "Hidden"), bx, y,
       function() sg.notes = sg.notes == "all" and "hidden" or "all" end, {id="notes"})
     bx = K.button("View: "..(sheet and "Sheet" or "Stage"), bx, y, function() st.view = sheet and "stage" or "sheet" save("view", st.view) end, {id="view"})
   end
-  K.button("More", bx, y, function() ui.from, ui.screen, K.focus = "song", "options", nil end, {id="more"})
+  if not ui.pitch then bx = U.pitchButton(bx, y) end
+  if not ui.pitch then K.button("More", bx, y, function() ui.from, ui.screen, K.focus = "song", "options", nil end, {id="more"}) end
 
   local whyH = 36
   local neckH = (sheet or not t) and 0 or 118
@@ -1143,6 +1290,8 @@ function U.key(ch)
   elseif c == "." or c == ">" then pickSection(sg.section+1)
   elseif c == "-" then setRate(rate()-0.05)
   elseif c == "+" or c == "=" then setRate(rate()+0.05)
+  elseif c == "[" then U.pitchBy(-1)
+  elseif c == "]" then U.pitchBy(1)
   elseif c == "l" then setLoop(not sg.loop)
   elseif c == "m" and sg.part then setMuted(not muted())
   elseif c == "p" then nextPart()

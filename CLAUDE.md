@@ -12,7 +12,8 @@ session, so say plainly what was and wasn't seen in REAPER.
 
 ## Decisions already made
 
-- Tuning is C standard. Style is metal: Baroness, Converge, Gojira, Chat Pile, Kyuss, Netherwilds.
+- The levels are written in C standard, which is also the default tuning. The player can set another under Options: imports and
+  levels are then moved in pitch to fit it. Style is metal: Baroness, Converge, Gojira, Chat Pile, Kyuss, Netherwilds.
 - Sheet music must follow standard notation rules.
 - Notes: All is the default in every part, Recall included. Hiding notes is only ever the player's choice.
 - Every level is open from the start. Star 1 is for playing the piece to the end, stars 2 and 3 are clean passes at the goal tempo.

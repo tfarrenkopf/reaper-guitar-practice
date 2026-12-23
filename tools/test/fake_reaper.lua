@@ -157,6 +157,7 @@ api.TrackFX_SetParamNormalized=function(t,f,i,v) assert(v>=0 and v<=1,dx[i+1]) t
 api.GetSetProjectNotes=function(p,set,v) if set then p.notes=v end return p.notes or "" end
 api.Undo_BeginBlock2=function() end api.Undo_EndBlock2=function() end
 PROJS=projs
+local changes=0 api.GetProjectStateChangeCount=function() changes=changes+1 return changes end
 -- MIDI as REAPER packs it: ticks since the last event, a flag, the message. The last event marks the end of the item.
 api.CountTakes=function(i) return i.take and 1 or 0 end api.GetTake=function(i) return i.take end
 api.GetItemStateChunk=function() return true,"" end

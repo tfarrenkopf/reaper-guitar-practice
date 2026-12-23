@@ -84,10 +84,10 @@ local function wantedBySong(t)
 end
 -- The tracks of a level, by their role. The loudness follows that of the built-in sounds.
 P.levelTracks = {
-  guide={synth=P.synths.dexed, sound="overdriven", gain=0.45, filter=LEVEL},
-  harmony={synth=P.synths.dexed, sound="overdriven", gain=0.36, filter=LEVEL},
-  backing={synth=P.synths.dexed, sound="overdriven", gain=0.16, filter=LEVEL},
-  bass={synth=P.synths.dexed, sound="bass", gain=0.78, filter=LEVEL},
+  guide={synth=P.synths.dexed, sound="overdriven", gain=0.45},
+  harmony={synth=P.synths.dexed, sound="overdriven", gain=0.36},
+  backing={synth=P.synths.dexed, sound="overdriven", gain=0.16},
+  bass={synth=P.synths.dexed, sound="bass", gain=0.78},
   drums={synth=P.synths.kit}}
 
 -- Puts a synth at the end of a track. P.fit makes the track's MIDI right for it.
@@ -204,6 +204,37 @@ function P.fit(cur)
       for k = #list, 1, -1 do r.TrackFX_Delete(tr, list[k]) end
     end
   end
+end
+
+-- Moves the band of an open song or level, all but its drums, to by half-steps from how it was built.
+local function pitched(cur)
+  local out = {}
+  if cur.song then
+    for i, t in ipairs(cur.song.tracks) do if cur.tracks[i] and not t.drums then out[#out+1] = cur.tracks[i] end end
+  else for _, role in ipairs({"guide", "harmony", "backing", "bass", "home"}) do out[#out+1] = cur[role] end end
+  return out
+end
+-- song: the song at its new pitch, for the chord names.
+function P.move(cur, by, song)
+  local index = {}
+  for i, tr in pairs(cur.tracks or {}) do index[tr] = i end
+  return F.move(pitched(cur), by, song and function(tr, take)
+    local out = {}
+    for _, label in ipairs(song.tracks[index[tr]].labels) do
+      if label.chord then out[floor(r.MIDI_GetPPQPosFromProjQN(take, P.countIn(song)+label.qn)+0.5)] = label.text end
+    end
+    return out
+  end)
+end
+-- How far the band stands from how it was built. The takes hold this, so REAPER's undo takes it along.
+function P.moved(cur)
+  for _, tr in ipairs(pitched(cur)) do
+    for i = 0, r.CountTrackMediaItems(tr)-1 do
+      local take = r.GetActiveTake(r.GetTrackMediaItem(tr, i))
+      if take and r.TakeIsMIDI(take) then return F.moved(take) end
+    end
+  end
+  return 0
 end
 
 local families = {

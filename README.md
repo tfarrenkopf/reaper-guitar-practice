@@ -10,7 +10,10 @@ There are 24 metal-flavoured levels in C standard (C F Bb Eb G C), in three work
 | The Storm Spire | Lead | C minor pentatonic, blues, natural minor and Phrygian, bends and phrasing |
 
 Every level shows standard notation, tab, the fretboard, chord boxes and a line on why each part is there.
-A band plays along, through Dexed and MT Power Drum Kit or small built-in synths. Current version: 2.6.0.
+A band plays along, through Dexed and MT Power Drum Kit or small built-in synths. Current version: 2.7.0.
+
+Playing in another tuning? Set it under Options. Imported songs and the levels are then moved in pitch until their frets fit your
+guitar. **Pitch** moves the band up or down while it plays.
 
 It also imports your own **Guitar Pro songs** (`.gp`, `.gpx`, `.gp5`, `.gp4`, `.gp3`). Each one becomes a REAPER project with a
 named track for every instrument, and opens in the same window with its sheet music, tab and fretboard.
@@ -32,7 +35,7 @@ Controls, reading the music and guitar input are explained in [START HERE.txt](R
 
 Choose **Library > One file**, or drop a Guitar Pro file on the window. The next screen has the song's name and description, which
 you can change, and lists its tracks with their instruments,
-MIDI channels and tunings. Pick the one you want to practice, choose between your C standard tuning and the original pitch,
+MIDI channels and tunings. Pick the one you want to practice, choose between your own tuning and the original pitch,
 and press **Build it**. The song and a copy of the file are kept in `Reaper Practice/Projects/Songs/`.
 
 **Library > Folder** lets you pick any folder on the computer. It, or dropping a folder on the window, brings in every Guitar Pro file in it and its subfolders. The originals

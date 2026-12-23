@@ -6,7 +6,7 @@ local app = "Reaper Practice/"
 local problems = 0
 local function problem(...) problems = problems+1 print("PROBLEM: "..string.format(...)) end
 
-for _, name in ipairs({"Reaper Guitar Practice", "Practice Coach", "coach/record", "coach/rename", "coach/import/bake", "coach/import/describe", "Guitar Tab View/Guitar Tab View", "coach/dyads", "coach/glyphs", "coach/ink",
+for _, name in ipairs({"Reaper Guitar Practice", "Practice Coach", "coach/record", "coach/tuning", "coach/rename", "coach/import/bake", "coach/import/describe", "Guitar Tab View/Guitar Tab View", "coach/dyads", "coach/glyphs", "coach/ink",
   "coach/lead", "coach/level1", "coach/levels", "coach/neck", "coach/page", "coach/pixel", "coach/progress",
   "coach/library", "coach/rhythm", "coach/score", "coach/screens", "coach/songpage", "coach/songs", "coach/staff", "coach/symbols", "coach/worlds",
   "coach/import/binary", "coach/import/dexed", "coach/import/container", "coach/import/gpif", "coach/import/project", "coach/import/song", "coach/art/art"}) do
