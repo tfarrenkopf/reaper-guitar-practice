@@ -125,6 +125,9 @@ YOUR OWN SONG
 - In Lead level 8, open Options and press "Use it here". Your recording replaces the
   backing guitar in the piece.
 
+Reaper Guitar Practice is free software: GNU General Public License, version 3, without
+any warranty. See the file LICENSE. The parts below keep their own licences.
+
 Guitar Tab View is by SPRILL22, MIT licence. Its staff drawing was changed here.
 https://github.com/sprill22/reaper-guitar-tab-view
 

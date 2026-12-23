@@ -98,6 +98,12 @@ your level projects and recordings are in there. XP, stars and medals are kept i
 - `python3 tools/release.py`: builds the zip and the ReaPack index in `dist/`. GitHub does this by itself when a new version is merged.
 - [tools/art/README.md](tools/art/README.md): how to redraw the pixel art.
 
+## Licence
+
+Copyright (C) 2026 tfarrenkopf. Reaper Guitar Practice is free software under the [GNU General Public License, version 3](LICENSE),
+without any warranty. You may use, change and share it. Versions you share must come with their code, under the same licence.
+The third-party work below keeps its own licences.
+
 ## Third-party work
 
 | What | Where | Licence |
