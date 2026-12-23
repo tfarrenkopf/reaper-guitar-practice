@@ -51,7 +51,7 @@ assert(board().rhythm_4[1] == "now")
 press("map") press("back")
 
 -- songs
-DROP = os.getenv("PC_FOLDER") press("songs") S() S()
+press("songs") DROP = os.getenv("PC_FOLDER") S() S()
 local n = 0 while button("pause") do S() n = n+1 assert(n < 100000) end
 press("ok") S() press("board1") key(97) press("board_want") shot("board_library")
 local folder for k, v in pairs(board()) do if v[1] == "want" then folder = k end end
