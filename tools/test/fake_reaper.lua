@@ -77,6 +77,9 @@ function g.triangle(...) w("T",color,...) end
 function g.loadimg(i,f) local h=assert(io.open(f)) h:close() return i end
 function g.line(x1,y1,x2,y2) w("L",color,x1,y1,x2,y2) end
 function g.blit(i,sc,ro,sx,sy,sw,sh,dx,dy,dw,dh) assert(dw>0 and dh>0 and sw>0 and sh>0,'blit') assert(sx>=0 and sy>=0,'src') w("B",i,g.mode or 0,color,sx,sy,sw,sh,dx,dy,dw,dh) end
+-- Setting gfx.dest sends the drawing to a picture, -1 back to the window.
+function g.setimgdim(i,a,b) SIZES=SIZES or {} SIZES[i]={a,b} return i end
+setmetatable(g,{__index=function(_,k) if k=="dest" then return -1 end end,__newindex=function(t,k,v) if k=="dest" then if v>=0 then local z=SIZES and SIZES[v] or {0,0} w("D",v,z[1],z[2]) else w("D",v,0,0) end else rawset(t,k,v) end end})
 function g.drawstr(s) w("S",color,g.x,g.y,fs,fb,s) end
 gfx=g
 api.MIDI_InsertCC=function(t,_,_,a,m,c,l,h) assert(math.type(a)=="integer" and m==0xE0 and l<128 and h<128 and l>=0 and h>=0) t.bends=(t.bends or 0)+1 end
@@ -101,7 +104,8 @@ api.PCM_Source_CreateFromFile=function(f) return f end
 
 api.my_getViewport=function() return 0,0,3440,1400 end
 local realdo=dofile
-dofile=function(p) local v=realdo(p) if p:match("pixel.lua$") then return function(h) K=v(h) return K end elseif p:match("progress.lua$") then return function(a,b) G=v(a,b) return G end end return v end
+dofile=function(p) local v=realdo(p) if p:match("pixel.lua$") then return function(h) K=v(h) return K end elseif p:match("progress.lua$") then return function(a,b) G=v(a,b) return G end
+ elseif p:match("scroll.lua$") then return function(e) local V=v(e) local place=V.place V.place=function(o) SCROLL=o local at,show=place(o) o.at,o.show=at,show return at,show end return V end end return v end
 
 -- song additions
 local function tl(p,q) local t=0 local mk=p.map if not mk or #mk==0 then return q*60/p.bpm end
@@ -123,6 +127,7 @@ api.APIExists=function() return false end
 api.GetUserFileNameForRead=function() return PICK~=nil,PICK or "" end
 api.SetEditCurPos2=function(p,t) p.cursor=api.TimeMap2_timeToQN(p,t) end
 api.GetPlayPositionEx=function(p) return tl(p,p.pos) end
+api.GetCursorPositionEx=function(p) return tl(p,p.cursor) end
 api.AddProjectMarker2=function(p,_,a,b,n) p.regions[#p.regions+1]={api.TimeMap2_timeToQN(p,a),api.TimeMap2_timeToQN(p,b),n} end
 api.GetSet_LoopTimeRange2=function(p,set,_,a,b) if set then p.loop={api.TimeMap2_timeToQN(p,a),api.TimeMap2_timeToQN(p,b)} end end
 local function ls(d,ty) local o={} local h=io.popen('find "'..d..'" -mindepth 1 -maxdepth 1 -type '..ty..' -printf "%f\\n" 2>/dev/null | sort') for l in h:lines() do o[#o+1]=l end h:close() return o end

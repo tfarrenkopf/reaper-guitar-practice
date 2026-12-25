@@ -252,7 +252,8 @@ local function stage(cur)
   local w, sec = cur.workout, E.section()
   local world = W[w.key]
   local playing = E.playing()
-  local rel = st.qn and M.straight(sec, st.qn-sec.startQN)
+  local at = st.qn or st.at                               -- playing, or where REAPER's cursor was put
+  local rel = at and M.straight(sec, at-sec.startQN)
   local bar = rel and M.barAt(sec, rel) or 1
   local piece = sec.key == "piece"
   local sheet = st.view == "sheet"
@@ -300,7 +301,7 @@ local function stage(cur)
     if piece then K.meter(bx+6, y+13, tw, 6, 1-part, K.rgb.red, 4)
     else
       local len = sec.endQN-sec.startQN
-      K.meter(bx+6, y+13, tw, 6, rel and max(0, rel)/len or 0, K.rgb[world.color], #sec.bars)
+      K.meter(bx+6, y+13, tw, 6, rel and max(0, min(1, rel/len)) or 0, K.rgb[world.color], #sec.bars)
     end
   end
 
@@ -346,8 +347,10 @@ local function stage(cur)
   local sx, sy, sw, sh = 6, strip+3, K.w-12, foot-strip-7
   K.rect(sx-2, sy-2, sw+4, sh+4, {8,8,16}) K.rect(sx-1, sy-1, sw+2, sh+2, {96,88,84})
   gfx.mode = 0
-  page.draw({sec=sec, bar=bar, rel=rel, bpm=bpm, notes=st.notes, lines=sheet and 4 or 2}, sx*u, sy*u, sw*u, sh*u)
+  E.scroll.input(sx, sy, sw, sh, not st.result and not E.board.asking())
+  page.draw({sec=sec, bar=bar, rel=rel, bpm=bpm, notes=st.notes, lines=sheet and 4 or 2, scroll=E.scroll, playing=playing}, sx*u, sy*u, sw*u, sh*u)
   gfx.mode = 4
+  if not st.result then E.scroll.draw() end
 
   if not sheet then
     local ny = foot
@@ -539,11 +542,11 @@ local function help()
     {"XP", "Points for playing: loops, more speed, Pieces and clean runs. They raise your rank."},
     {"Practice board", "What you want to practice, what you are practicing, and what is done. Press Board on a level or song to add it. Drag cards to move them, click one to play it."},
     {"Song library", "Import Guitar Pro files and play along. Pick your part, loop a section, slow it down. Songs earn no XP."},
-    {"The music", "Written an octave higher than it sounds, as usual for guitar, in C minor with three flats. Square bracket: down-stroke. V: up-stroke. P.M.: palm mute."},
+    {"The music", "Written an octave higher than it sounds, as usual for guitar, in C minor with three flats. It follows REAPER's playhead, and scrolls with the mouse wheel. Square bracket: down-stroke. V: up-stroke. P.M.: palm mute."},
     {"The neck", "Colored: play it now. White outline: next. Gold dots: every C. Gray dots: the other notes of this section."},
     {"Record", "The band plays and your guitar is recorded, once through. Pick the track first, or leave it on My guitar."},
     {"Pitch", "Moves the band up or down while it plays, for a guitar in another tuning. The frets stay the same. Set your tuning in Options."},
-    {"Keys", "Space: play or stop. 1 to 4: section. - and +: speed. [ and ]: pitch. N: notes. G: guide. V: neck. C: played it clean. Esc: back. Arrows and Enter work on every button."},
+    {"Keys", "Space: play or stop. 1 to 4: section. - and +: speed. [ and ]: pitch. N: notes. G: guide. V: neck. F: back to the playhead. C: played it clean. Esc: back. Arrows and Enter work on every button."},
   }
   local first, last = 1, #list
   if K.h < 520 then                                       -- a small window shows it in two halves
@@ -621,6 +624,7 @@ function X.enter()
   elseif b then b.go() end
 end
 
+local PAGES = {[1885828464]=-1, [1885824110]=1}           -- Page up, Page down
 function X.key(ch)
   if E.board.asking() then if ch == 27 then E.board.shut() end return end
   local s, cur = ui.screen, E.cur()
@@ -646,6 +650,8 @@ function X.key(ch)
   elseif c == "n" then turnNotes()
   elseif c == "g" then turnGuide()
   elseif c == "v" then st.view = nextOf[st.view] save("view", st.view)
+  elseif c == "f" then E.scroll.follow()
+  elseif PAGES[ch] then E.scroll.page(PAGES[ch])
   elseif c == "c" then E.cleanPass() end
 end
 

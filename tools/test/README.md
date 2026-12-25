@@ -15,6 +15,7 @@ From the top of the repo, run `tools/test/run.sh "Reaper Practice" COMMAND`. For
 | `library FOLDER` | `run_library.lua`, `render.py` | Picks and imports a whole folder of Guitar Pro files, pauses and continues, imports it again, tries broken files, picks a favorite, searches, and opens a song. Ends with `ALL OK` and the number of songs. |
 | `record` | `run_record.lua`, `render.py` | Records on My guitar, on a track of the player's own and on a new one, and checks which tracks are armed. Set `PC_SONG` to a Guitar Pro file to try a song too. |
 | `screens [FILE]` | `run_screens.lua`, `render.py` | Takes a picture of every screen, and checks on each that no button is cut off, covered or too small for its words. Run it with `WW=640 HH=420` too. |
+| `scroll` | `run_scroll.lua`, `render.py` | Scrolls the tab of a level and a made-up song: with the cursor in REAPER, while playing, around a loop, and with the wheel, the keys and the bar at the side. |
 | `pitch [FILE]` | `run_pitch.lua`, `render.py` | Sets the tuning, moves levels and a song up and down while they play, and compares every note, string and chord name |
 | `board FOLDER` | `run_board.lua`, `render.py` | Puts levels and songs on the practice board from every screen, drags and moves cards, and reads the board again after a restart and a cut-off line. |
 | `drums` | `run_drums.lua`, `render.py` | Checks every pattern of the Metal Drum Browser, then browses, searches, and adds patterns with and without MT Power Drum Kit. |

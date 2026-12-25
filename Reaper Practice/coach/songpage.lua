@@ -279,9 +279,22 @@ local function drawBar(o, line, b, x, stretch, y, m)
   end
   if rel then                                             -- where the music is now
     local cx
-    for _, voice in ipairs(eng.voices) do
-      for _, it in ipairs(voice.items) do if it.on and rel >= it.on-1e-6 then cx = max(cx or 0, it.x) end end
+    local t1, x1, t2, x2 = 0, x, bar.len, stop            -- the moments before and after now, and where they stand
+    if b < line.last then                                 -- the next bar's first note
+      local turn = song.bars[b+1].num ~= bar.num or song.bars[b+1].den ~= bar.den
+      local after = v.bars[b+1].moments[1]
+      x2 = stop+((turn and 2.8 or 0)+(after and after.x or 0))*sp*stretch
     end
+    for _, voice in ipairs(eng.voices) do
+      for _, it in ipairs(voice.items) do
+        if it.on and rel >= it.on-1e-6 then
+          cx = max(cx or 0, it.x)
+          if it.on >= t1 then t1, x1 = it.on, it.x end
+        elseif it.on and it.on < t2 then t2, x2 = it.on, it.x end
+      end
+    end
+    color(NOW, 0.8)                                       -- the playhead, moving on between the notes
+    gfx.rect(round(x1+(x2-x1)*max(0, min(1, (rel-t1)/max(1e-6, t2-t1)))+head/2), y+(m.staff-1.5)*sp, thick(0.12), (m.total-m.staff+1)*sp, 1)
     if cx then
       color(NOW, 0.18)
       gfx.rect(cx-0.3*sp, y+(m.staff-1.5)*sp, 1.8*sp, (m.total-m.staff+1)*sp, 1)
@@ -654,7 +667,8 @@ local function drawLine(o, line, x, y, w, m)
 end
 
 -- o: song, track, bar (the bar to show), qn (now, in quarter notes from the first bar, or nil),
--- loop {first, last} or nil, show (false draws rhythm slashes), lines
+-- loop {first, last} (the bars being practiced) or nil, turn (they repeat), show (false draws rhythm slashes), lines,
+-- scroll (scroll.lua), playing
 function P.draw(o, x, y, w, h)
   local song, t = o.song, o.track
   o.view = view(song, t, o.show ~= false)
@@ -677,7 +691,6 @@ function P.draw(o, x, y, w, h)
   o.titles, o.tempos, o.feels = song.titles, song.tempoAt, song.feels
   local m = heights(o.view, #t.open)
   local want = o.lines or 2
-  white(x, y, w, h)
   local bar = max(1, min(#song.bars, o.bar or 1))
   local lines, count, pad, now, first, final
   for n = 1, want do                                      -- as large as shows all of a short loop, or else `want` lines
@@ -697,17 +710,17 @@ function P.draw(o, x, y, w, h)
   I.sp = sp
   if now < first or now > final then first, final = 1, #lines end
   local slots = min(count, final-first+1)
-  local page, slot = (now-first)//slots, (now-first)%slots
   local each = h/slots
   local slack = (each-m.total*sp)/2
-  for i = 0, slots-1 do
-    local show = first+page*slots+i
-    if i < slot then                                      -- already played: show what comes after this page
-      show = show+slots
-      if show > final and o.loop then show = first+i end
-    elseif show > final and o.loop and final-first+1 > slots then show = first+i end
-    if show <= final then drawLine(o, lines[show], x+pad, y+slack+i*each, w-2*pad, m) end
+  local top, show = o.scroll.place({id=tostring(song).." "..tostring(t), now=now, first=first, final=final, total=#lines, slots=slots,
+    turn=o.turn, playing=o.playing, pos=o.qn})
+  o.scroll.open(w, h)
+  white(0, 0, w, h)
+  for n = floor(top), math.ceil(top)+slots-1 do
+    local line = show(n)
+    if line then drawLine(o, lines[line], pad, slack+(n-top)*each, w-2*pad, m) end
   end
+  o.scroll.close(x, y)
 end
 
 return P
