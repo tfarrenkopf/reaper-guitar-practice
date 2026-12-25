@@ -120,7 +120,7 @@ return function(data, harmonic)
     t.program, t.volume, t.pan = math.max(0, math.min(127, c.program)), math.min(16, c.volume)/16, math.min(16, c.pan)/8-1
     if main == 9 then t.drums = true end
     t.capo = i32()
-    t.color = {u8(), u8(), u8()} skip(1)
+    skip(4)                                               -- the track's color
     if v5 then
       skip(3) t.bank = u8() skip(1)
       t.clef = i32() == 12 and "F4" or nil

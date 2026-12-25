@@ -10,7 +10,7 @@
 
 ![The title screen](docs/pictures/title.png)
 
-[**Install it**](#install) | [The free sounds](#the-sounds-dexed-and-mt-power-drum-kit) | Current version: 2.15.0
+[**Install it**](#install) | [The free sounds](#the-sounds-dexed-and-mt-power-drum-kit) | Current version: 2.15.1
 
 ## What it does
 

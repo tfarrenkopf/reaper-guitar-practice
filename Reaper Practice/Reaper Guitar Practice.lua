@@ -1,5 +1,5 @@
 -- @description Reaper Guitar Practice
--- @version 2.15.0
+-- @version 2.15.1
 -- @about
 --   Play-along guitar workouts in C standard, as a game in one window. Builds a
 --   REAPER project for each level, then shows the music, the neck and the reason
@@ -7,7 +7,7 @@
 -- Copyright (C) 2026 tfarrenkopf. SPDX-License-Identifier: GPL-3.0-only
 -- Free software under the GNU General Public License, version 3, without any warranty. See LICENSE.
 local r = reaper
-local VERSION = "2.15.0"
+local VERSION = "2.15.1"
 local TITLE = "Reaper Guitar Practice"
 local EXT = "PracticeCoach"                               -- the old name: progress and projects are kept under it
 local here = debug.getinfo(1, "S").source:match("^@(.*[/\\])") or ""

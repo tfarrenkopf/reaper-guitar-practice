@@ -375,7 +375,7 @@ function P.build(proj, song)
       r.SetMediaTrackInfo_Value(T.addTrack(proj, f[2], f[3], "folder"), "I_FOLDERDEPTH", 1)
     end
     for i, t in ipairs(set) do
-      local tr = T.addTrack(proj, t.name, t.color or f[3], "song"..t.index)
+      local tr = T.addTrack(proj, t.name, f[3], "song"..t.index)
       tracks[t.index] = tr
       if #set > 1 and i == #set then r.SetMediaTrackInfo_Value(tr, "I_FOLDERDEPTH", -1) end
       r.SetMediaTrackInfo_Value(tr, "D_VOL", min(1.6, max(0, (t.volume or 0.8)/0.8)))

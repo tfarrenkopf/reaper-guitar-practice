@@ -6,7 +6,7 @@
 --   raw     title, artist, format, pickup, bars, tempos {bar, pos 0-1, bpm, linear}, tracks
 --   bar     num, den, key (sharps above 0, flats below), minor, section, open, close (times played),
 --           endings (bit 0 is ending 1), dirs (set of names such as DaCapoAlFine), feel, double
---   track   name, color, program, bank, port, channel, channel2, volume 0-1, pan -1 to 1, mute, drums,
+--   track   name, program, bank, port, channel, channel2, volume 0-1, pan -1 to 1, mute, drums,
 --           tuning (string 1, the highest, first), capo, bars {clef, voices {beats}}
 --   beat    value (4 is a quarter), dots, tn over td (tuplet), grace, dyn 1-8, notes, text, chord, ...
 --   note    string and fret, or pitch; tie, dead, palm, ring, ghost, accent, bend, slides, harmonic, ...
@@ -423,7 +423,7 @@ end
 -- wheel: pitch wheel moves for the bent notes, {qn, half-steps}.
 function L.perform(song, raw, t, index)
   local out = {index=index, name=t.name ~= "" and t.name or L.programs[t.program] or "Track "..index, program=t.program, bank=t.bank or 0,
-    channel=max(0, t.channel or 0)%16, port=t.port or 0, volume=t.volume, pan=max(-1, min(1, t.pan or 0)), mute=t.mute, color=t.color,
+    channel=max(0, t.channel or 0)%16, port=t.port or 0, volume=t.volume, pan=max(-1, min(1, t.pan or 0)), mute=t.mute,
     drums=t.drums, tuning=t.tuning, capo=t.capo or 0, family=family(t), notes={}, wheel={}, labels={}, programs={}, bars={}}
   if t.drums then out.channel = 9 elseif out.channel == 9 then out.channel = 0 end
   local second = t.channel2 and t.channel2 >= 0 and t.channel2%16 or out.channel+1

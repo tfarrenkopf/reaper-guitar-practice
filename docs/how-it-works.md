@@ -100,8 +100,9 @@ What the REAPER project holds:
 
 - A tempo map with every tempo and time signature change, after one bar of clicks. **REAPER's bar numbers are therefore one
   ahead of the song's.** Repeats are written out. The window shows Guitar Pro's own bar numbers.
-- My guitar (input 1, armed, monitoring off), Count-in, then one track per Guitar Pro track with its name, color, volume, pan
-  and mute. A family with two or more tracks sits in a folder: Guitars, Basses, Drums, Keys and others.
+- My guitar (input 1, armed, monitoring off), Count-in, then one track per Guitar Pro track with its name, volume, pan
+  and mute. A family with two or more tracks sits in a folder: Guitars, Basses, Drums, Keys and others. Each family has one
+  color, close to the same instrument's in the levels. The colors in the Guitar Pro file are not used.
 - MIDI on the channels the file names. Bent notes go to the track's second channel, so a bend moves only its own note. Bank,
   program and a pitch wheel range of twelve half-steps are sent first, so any other synth can take over a track.
 - Chord names and text as MIDI text events, drum names in the piano roll, and a region for each section. Sections come from
