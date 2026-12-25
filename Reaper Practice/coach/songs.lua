@@ -659,8 +659,12 @@ function U.editable() local t = song().tracks[sg.part] return t and #t.open == 6
 -- Runs on every frame while a song is open.
 function U.follow()
   local cur = E.cur()
-  sg.qn = nil
-  if not E.playing() then return end
+  sg.qn, sg.at = nil, nil
+  if not E.playing() then                                 -- the page shows where REAPER's cursor is
+    local at = E.cursor()-cur.before
+    if math.abs(at-leadIn()) > 0.01 then sg.at = at end   -- waiting to start isn't a place in the music
+    return
+  end
   local qn = r.TimeMap2_timeToQN(cur.project, r.GetPlayPositionEx(cur.project))-cur.before
   local _, _, from, to = range()
   if sg.loop and sg.lastQN and qn < sg.lastQN-(to-from)/2 then
@@ -1348,11 +1352,12 @@ local function stage()
   local t = s.tracks[sg.part]
   local playing = E.playing()
   local first, last, from, to = range()
-  local qn = sg.qn
+  local qn = sg.qn or sg.at
   local b = first
   if qn then
+    b = 1
     for i, bar in ipairs(s.bars) do if qn >= bar.qn-1e-6 then b = i end end
-    b = max(first, min(last, b))
+    if playing then b = max(first, min(last, b)) end
   end
   local bar = s.bars[b]
   local sheet = st.view == "sheet"
@@ -1388,7 +1393,7 @@ local function stage()
   local tw = right-bx-6
   K.text(here and fmt("Section %d of %d", sg.section, #s.sections) or fmt("%d sections", #s.sections), bx+6, y, "quiet")
   K.text(sg.loop and "Loop "..(sg.passes+1) or "Once through", right, y, "bone", nil, "right")
-  K.meter(bx+6, y+13, tw, 6, qn and (qn-from)/(to-from) or 0, K.rgb.gold, min(32, last-first+1))
+  K.meter(bx+6, y+13, tw, 6, qn and max(0, min(1, (qn-from)/(to-from))) or 0, K.rgb.gold, min(32, last-first+1))
 
   y = y+24
   bx = K.button(playing and "Stop" or "Play", x, y, toggle, {w=62, on=true, color=playing and "red" or "gold", id="play", sign=playing and "stop" or "play"})
@@ -1427,8 +1432,11 @@ local function stage()
   if t then
     K.rect(sx-2, sy-2, sw+4, sh+4, {8,8,16}) K.rect(sx-1, sy-1, sw+2, sh+2, {96,88,84})
     gfx.mode = 0
-    page.draw({song=s, track=t, bar=b, qn=qn, loop={first=first, last=last}, show=sg.notes == "all", lines=sheet and 4 or 2}, sx*u, sy*u, sw*u, sh*u)
+    E.scroll.input(sx, sy, sw, sh, not E.board.asking())
+    page.draw({song=s, track=t, bar=b, qn=qn, loop={first=first, last=last}, turn=sg.loop, show=sg.notes == "all", lines=sheet and 4 or 2,
+      scroll=E.scroll, playing=playing}, sx*u, sy*u, sw*u, sh*u)
     gfx.mode = 4
+    E.scroll.draw()
   else
     K.panel(sx, sy, sw, sh, "gold")
     K.text("This song has no guitar tab.", K.w/2, sy+sh/2-12, "bone", nil, "center")
@@ -1466,7 +1474,7 @@ local function stage()
     K.panel(6, foot, neckW, neckH-3)
     if visible then
       K.text("Now", 14, foot+5, "ember")
-      local a = now and fitText(describe(now, names), neckW-60) or qn and qn < from and "Get ready" or "-"
+      local a = now and fitText(describe(now, names), neckW-60) or playing and qn and qn < from and "Get ready" or "-"
       K.text(a, 46, foot+5, "bone")
       local text = after and "Next  "..plain(describe(after, names))
       if text and K.measure(text)+K.measure(a)+70 < neckW then K.text(text, neckW-4, foot+5, "quiet", nil, "right") end
@@ -1484,7 +1492,7 @@ local function stage()
   local wy = K.h-whyH-2
   K.panel(6, wy, K.w-12, whyH, "gold")
   K.icon("pick_gold", 13, wy+10)
-  local barText = qn and qn < from and "Get ready" or "Bar "..bar.number.." of "..s.bars[#s.bars].number
+  local barText = playing and qn and qn < from and "Get ready" or "Bar "..bar.number.." of "..s.bars[#s.bars].number
   K.text(barText, K.w-16, wy+13, "quiet", nil, "right")
   local width = K.w-12-34-K.measure(barText)-24
   if ui.status and r.time_precise() < ui.untilTime then K.wrap(plain(ui.status), 36, K.measure(plain(ui.status)) > width and wy+6 or wy+13, width, "gold", 2)
@@ -1531,6 +1539,8 @@ function U.key(ch)
   elseif c == "l" then setLoop(not sg.loop)
   elseif (c == "g" or c == "m") and sg.part then turnGuide()
   elseif c == "p" then nextPart()
+  elseif c == "f" then E.scroll.follow()
+  elseif PAGES[ch] then E.scroll.page(PAGES[ch])
   elseif c == "n" then sg.notes = sg.notes == "all" and "hidden" or "all"
   elseif c == "v" then st.view = st.view == "stage" and "sheet" or "stage" save("view", st.view) end
 end

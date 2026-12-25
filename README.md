@@ -10,7 +10,7 @@
 
 ![The title screen](docs/pictures/title.png)
 
-[**Install it**](#install) | [The free sounds](#the-sounds-dexed-and-mt-power-drum-kit) | Current version: 2.14.2
+[**Install it**](#install) | [The free sounds](#the-sounds-dexed-and-mt-power-drum-kit) | Current version: 2.15.0
 
 ## What it does
 
@@ -35,6 +35,9 @@ and ends in a short **Piece**. From level 2 on, **Recall** brings back the last 
 
 The notes light up as they play. The fretboard shows where your fingers go now and next, and the line at the bottom says what
 to listen for. You can hide the notes to play from memory.
+
+The page scrolls along with REAPER's playhead. Move the playhead in REAPER and the page goes there too, or use the mouse wheel to look
+through the whole tab.
 
 ### Build your own drum tracks
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: ./run.sh "path/to/Reaper Practice" [levels|engraving|tabview|all|switch|shots|zip|songs FILE...|library FOLDER|crash FOLDER|big [COUNT]|doubles FOLDER|record|board FOLDER|rename|drums|pitch [FILE]|screens [FILE]|readme]
+# Usage: ./run.sh "path/to/Reaper Practice" [levels|engraving|tabview|all|switch|shots|zip|songs FILE...|library FOLDER|crash FOLDER|big [COUNT]|doubles FOLDER|record|board FOLDER|rename|drums|pitch [FILE]|screens [FILE]|scroll|readme]
 # Needs Lua 5.4 (or gcc and liblua5.4) and, for pictures, Python 3 with Pillow.
 # WW and HH set the window size, 1600 x 1000 if not given.
 set -e
@@ -22,6 +22,7 @@ case "${2:-all}" in
     $lua "$here/run_pitch.lua"; python3 "$here/render.py" "${WW:-1600}" "${HH:-1000}" "$PC_TMP"/sh_*.txt; echo "Pictures in $PC_TMP" ;;
   screens) PC_SONG=${3:+$(realpath "$3")}; export PC_SONG
     $lua "$here/run_screens.lua"; python3 "$here/render.py" "${WW:-1600}" "${HH:-1000}" "$PC_TMP"/sh_*.txt; echo "Pictures in $PC_TMP" ;;
+  scroll) $lua "$here/run_scroll.lua"; python3 "$here/render.py" "${WW:-1600}" "${HH:-1000}" "$PC_TMP"/sh_*.txt; echo "Pictures in $PC_TMP" ;;
   board)
     [ -d "$3" ] || { echo "Give a folder of Guitar Pro files."; exit 1; }
     PC_FOLDER=$(realpath "$3"); export PC_FOLDER
