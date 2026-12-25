@@ -16,6 +16,7 @@ Everything the player needs is in `Reaper Practice/`.
 | `coach/theory.lua` | Levels 2 to 5 of Theory and jazz. Levels 6 to 8 are planned: harmonic minor and ii-V-i, Dorian, tritone substitution and minor blues |
 | `coach/score.lua` | Engraving rules: beams, ties, rests, accidentals, stems. No drawing |
 | `coach/page.lua`, `ink.lua` | Draw the engraved bars as staff and tab |
+| `coach/scroll.lua` | Which lines of the page show: follows the playhead, or the mouse wheel |
 | `coach/glyphs.png`, `glyphs.lua` | Music symbols cut from Bravura, and where each one sits |
 | `coach/symbols.png`, `symbols.lua` | More symbols, for imported songs. Made by `tools/art/symbols.py` |
 | `coach/screens.lua` | The game's screens: title, map, stage, trophies, options, help |
@@ -189,6 +190,18 @@ Not carried over: lyrics, turns, mordents and rasgueados, effect settings and am
 Pro 8 files. Drums and tracks without frets play, but have no sheet music. Only the upper staff of a two-staff track is drawn.
 
 Speed is REAPER's play rate, because a song can have many tempo markers. Playing songs adds to the time played, never to XP.
+
+## The page and the playhead
+
+`page.lua` and `songpage.lua` lay out all lines of the music and ask `scroll.lua` which ones show. They draw on a picture of their own, so
+a line that is halfway out is cut off at the edge.
+
+- While it plays, the page follows `GetPlayPositionEx`. While it is stopped, it follows REAPER's edit cursor (`E.cursor`).
+  Right after a stop or a change of section the cursor waits at the count-in. That is shown as bar 1 without a playhead.
+- In a level, putting the cursor in another section picks that section. Only a move of the cursor does that, never a stop.
+- In a loop that doesn't fit on the page, the first line is drawn again after the last one, so the player always sees what comes next.
+- Scrolling by hand lets go of the playhead until it is moved, playback starts, or the player presses Back to playhead.
+- Play in the app still starts at the section's count-in, not at the cursor. Scrolling or clicking the page doesn't move REAPER's cursor.
 
 ## Words and signs on screen
 

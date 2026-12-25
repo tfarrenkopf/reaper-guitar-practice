@@ -1,5 +1,5 @@
 -- @description Reaper Guitar Practice
--- @version 2.14.3
+-- @version 2.15.1
 -- @about
 --   Play-along guitar workouts in C standard, as a game in one window. Builds a
 --   REAPER project for each level, then shows the music, the neck and the reason
@@ -7,7 +7,7 @@
 -- Copyright (C) 2026 tfarrenkopf. SPDX-License-Identifier: GPL-3.0-only
 -- Free software under the GNU General Public License, version 3, without any warranty. See LICENSE.
 local r = reaper
-local VERSION = "2.14.3"
+local VERSION = "2.15.1"
 local TITLE = "Reaper Guitar Practice"
 local EXT = "PracticeCoach"                               -- the old name: progress and projects are kept under it
 local here = debug.getinfo(1, "S").source:match("^@(.*[/\\])") or ""
@@ -302,7 +302,7 @@ local function attach()
   if not cur.guide then cur.workout = nil return end
   local _, clean = r.GetProjExtState(proj, EXT, "clean")
   cur.clean = math.max(tonumber(clean) or 0, G.clean(cur.workout))
-  st.section, st.passes, st.lastQN, st.result = 1, 0, nil, nil
+  st.section, st.passes, st.lastQN, st.result, st.cursor = 1, 0, nil, nil, nil
   ui.pitch = nil
   st.notes = "all"
   cur.needSelect = true
@@ -340,7 +340,9 @@ local function setTempo(value)
     r.UpdateTimeline()
     r.SetEditCurPos2(proj, r.TimeMap2_QNToTime(proj, at), false, rolling)
   else
+    local at = r.TimeMap2_timeToQN(proj, r.GetCursorPositionEx(proj))
     r.SetCurrentBPM(proj, value, false)
+    r.SetEditCurPos2(proj, r.TimeMap2_QNToTime(proj, at), false, false)   -- on the same note as before
   end
   setLoop()
 end
@@ -456,6 +458,29 @@ local function useTake()
   say("Your own rhythm guitar now plays in the Piece, at "..string.format("%.0f", tonumber(tempo)).." BPM.")
 end
 
+-- Where REAPER's playhead stands while nothing plays, in quarter notes: the edit cursor, or the place of a pause.
+local function cursor()
+  local proj = cur.project
+  return r.TimeMap2_timeToQN(proj, r.GetPlayStateEx(proj)&2 ~= 0 and r.GetPlayPositionEx(proj) or r.GetCursorPositionEx(proj))
+end
+-- The page of a level goes where the player puts the cursor in REAPER, also into another section.
+local function followCursor()
+  local at, tempo = cursor(), bpm()
+  local moved = st.cursor and st.cursorTempo == tempo and math.abs(at-st.cursor) > 0.001
+  st.cursor, st.cursorTempo = at, tempo
+  if moved and not st.result then
+    for i, sec in ipairs(cur.workout.sections) do
+      if i ~= st.section and at >= sec.countQN-0.001 and at < sec.endQN-0.001 then
+        st.section, st.passes = i, 0
+        setLoop()
+        r.GetSetRepeatEx(cur.project, sec.loop and 1 or 0)
+        break
+      end
+    end
+  end
+  st.at = math.abs(at-section().countQN) > 0.01 and at or nil   -- waiting to start isn't a place in the music
+end
+
 local function follow()
   if cur.song then songs.follow() return end
   if not cur.workout then return end
@@ -497,6 +522,7 @@ local function follow()
     end
   end
   st.qn = qn
+  if playing() then st.cursor, st.at = nil, nil else followCursor() end
 end
 
 ---------------------------------------------------------------- the window
@@ -511,10 +537,11 @@ end
 E = {M=M, S=S, G=G, K=K, page=page, st=st, ui=ui, EXT=EXT, say=say, cur=function() return cur end,
   bpm=bpm, section=section, playing=playing, recording=recording, record=record, toggle=toggle, play=play, stop=stop,
   pickSection=pickSection, setTempo=setTempo, cleanPass=cleanPass, selectView=selectView, openWorkout=openWorkout,
-  sendTake=sendTake, useTake=useTake, guideOn=guideOn, openEditor=openEditor}
+  cursor=cursor, sendTake=sendTake, useTake=useTake, guideOn=guideOn, openEditor=openEditor}
 songs = dofile(here.."coach"..sep.."songs.lua")(E, here.."coach"..sep, {addTrack=addTrack, addSound=addSound,
   addItem=addItem, addNote=addNote, installSounds=installSounds, version=VERSION})
 E.songs = songs
+E.scroll = dofile(here.."coach"..sep.."scroll.lua")(E)
 E.rec = dofile(here.."coach"..sep.."record.lua")(E, {addTrack=addTrack})
 E.tuning = dofile(here.."coach"..sep.."tuning.lua")(E)
 E.board = dofile(here.."coach"..sep.."board.lua")(E, here.."coach"..sep)

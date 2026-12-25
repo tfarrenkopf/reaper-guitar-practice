@@ -8,7 +8,7 @@ local function problem(...) problems = problems+1 print("PROBLEM: "..string.form
 
 for _, name in ipairs({"Reaper Guitar Practice", "Practice Coach", "coach/record", "coach/board", "coach/signs", "coach/tuning", "coach/rename", "coach/import/bake", "coach/import/describe", "Guitar Tab View/Guitar Tab View", "Metal Drum Browser/Metal Drum Browser", "Metal Drum Browser/library", "coach/dyads", "coach/glyphs", "coach/ink",
   "coach/lead", "coach/level1", "coach/levels", "coach/neck", "coach/page", "coach/pixel", "coach/progress",
-  "coach/library", "coach/rhythm", "coach/score", "coach/screens", "coach/songpage", "coach/songs", "coach/staff", "coach/symbols", "coach/theory", "coach/worlds",
+  "coach/library", "coach/rhythm", "coach/score", "coach/screens", "coach/scroll", "coach/songpage", "coach/songs", "coach/staff", "coach/symbols", "coach/theory", "coach/worlds",
   "coach/import/binary", "coach/import/dexed", "coach/import/container", "coach/import/gpif", "coach/import/project", "coach/import/song", "coach/art/art"}) do
   local ok, err = loadfile(app..name..".lua")
   if not ok then problem("%s", err) end
@@ -76,7 +76,9 @@ local good, err = pcall(function()
   table.sort(pitches)
   assert(table.concat(pitches, " ") == "34 34 34 34 34 41 41 41", "pitches: "..table.concat(pitches, " "))
   gfx = setmetatable({x=0, y=0, measurestr=function(s) return #s*7, 14 end}, {__index=function() return function() return 1 end end})
-  dofile(app.."coach/songpage.lua")(app.."coach/", S).draw({song=song, track=song.tracks[1], bar=1}, 0, 0, 1200, 400)
+  reaper = {time_precise=os.clock}
+  local scroll = dofile(app.."coach/scroll.lua")({K={}})
+  dofile(app.."coach/songpage.lua")(app.."coach/", S).draw({song=song, track=song.tracks[1], bar=1, qn=1, scroll=scroll}, 0, 0, 1200, 400)
 end)
 local X = dofile(app.."coach/import/dexed.lua")
 for program = 0, 127 do

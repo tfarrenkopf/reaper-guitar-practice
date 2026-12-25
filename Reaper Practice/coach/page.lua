@@ -1,5 +1,4 @@
--- Draws the engraved bars as a staff with tab underneath, in lines of two bars.
--- Lines you have already played turn over early, so what comes next is always on the page.
+-- Draws the engraved bars as a staff with tab underneath, in lines of two bars. scroll.lua says which lines.
 return function(here, S, M)
 local I = dofile(here.."ink.lua")(here)
 local P = {}
@@ -88,6 +87,8 @@ local function drawBar(o, bar, x, y, w, m, lead)
   if rel then                                             -- where the music is now
     color(NOW, 0.18)
     gfx.rect(left+rel*step-0.2*sp, y+m.picks*sp, 1.6*sp, (m.total-m.picks-0.4)*sp, 1)
+    color(NOW, 0.8)
+    gfx.rect(round(left+rel*step+head/2), y+m.picks*sp, thick(0.12), (m.total-m.picks-0.4)*sp, 1)
   end
 
   for i, it in ipairs(b.items) do
@@ -251,7 +252,7 @@ end
 P.load = I.load
 
 -- o: sec, bar, rel (straight quarter notes into the section), bpm, notes ("all", "home", "hidden"),
---    lines (how many lines of music to show, 2 if not given)
+--    lines (how many lines of music to show, 2 if not given), scroll (scroll.lua), playing
 function P.draw(o, x, y, w, h)
   local sec = o.sec
   sec.scores = sec.scores or {}
@@ -264,18 +265,19 @@ function P.draw(o, x, y, w, h)
   local lines = math.min(o.lines or 2, pairsTotal)
   sp = math.min(h/(lines*m.total), w/104)
   I.sp = sp
-  fillPaper(x, y, w, h)
   local pair = (math.max(1, math.min(o.bar, #sec.bars))-1)//2
   local lineH = h/lines
   local slack = (lineH-m.total*sp)/2
   local pad = 1.2*sp
-  local first, slot = pair-pair%lines, pair%lines
-  for i = 0, lines-1 do
-    local show = first+i
-    if i < slot and (show+lines < pairsTotal or sec.loop) then show = show+lines end  -- already played: turn over
-    if show >= pairsTotal and sec.loop then show = i < slot and i or show-pairsTotal end
-    if show < pairsTotal then drawLine(o, show, x+pad, y+slack+i*lineH, w-2*pad, m) end
+  local at, show = o.scroll.place({id=tostring(sec), now=pair+1, first=1, final=pairsTotal, total=pairsTotal, slots=lines,
+    turn=sec.loop, playing=o.playing, pos=o.rel})
+  o.scroll.open(w, h)
+  fillPaper(0, 0, w, h)
+  for v = math.floor(at), math.ceil(at)+lines-1 do
+    local line = show(v)
+    if line then drawLine(o, line-1, pad, slack+(v-at)*lineH, w-2*pad, m) end
   end
+  o.scroll.close(x, y)
 end
 
 return P

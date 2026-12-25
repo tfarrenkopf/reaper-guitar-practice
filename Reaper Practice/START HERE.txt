@@ -22,8 +22,11 @@ THE GAME
   Trophies shows your medals, time played and days in a row.
 - Clean runs from earlier versions are kept.
 - Keys: Space play or stop, 1 to 4 pick a section, - and + tempo, N notes, G guide,
-  V neck, C played it clean, Esc back. Arrows and Enter work on every button.
+  V neck, F back to the playhead, C played it clean, Esc back. Arrows and Enter work on every button.
 - Neck: On shows the fretboard and chord boxes. Off gives the music more room.
+- The page follows REAPER's playhead, while it plays and when you move it. Scroll through
+  the whole tab with the mouse wheel, Page Up, Page Down or the bar at the side.
+  Back to playhead, or F, returns.
 
 PRACTICE BOARD
 - Practice board on the title screen has three columns: Want to practice, Practicing
@@ -106,7 +109,8 @@ GUITAR PRO SONGS
 - Your part changes the track on the page. Guide: Off turns that track off, so
   you play it yourself.
 - Keys: Space play or stop, 1 to 9 pick a section, 0 whole song, < and > step,
-  - and + speed, L loop, P part, G guide, N notes, V neck, Esc back.
+  - and + speed, L loop, P part, G guide, N notes, V neck, F back to
+  the playhead, Esc back.
 - The levels and songs play through Dexed, with MT Power Drum Kit on the drums,
   if you have them. If not, small built-in sounds play. A project made before
   moves over by itself when you open it, and keeps your notes and recordings.
