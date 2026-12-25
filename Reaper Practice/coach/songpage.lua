@@ -85,9 +85,18 @@ local function tuplets(items)
   return out
 end
 
+-- Right-hand letters (p i m a) stand over a note, or under it in the lower of two voices.
+local function fingers(it)
+  local count = 0
+  for _, n in ipairs(it.beat and it.beat.notes or {}) do if n.finger then count = count+1 end end
+  return count
+end
+local function below(it, two) return two and it.stem == "down" end
+
 local function engrave(song, t, b, show)
   local bar = song.bars[b]
-  local key = P.moveKey(bar.key, song.shift)
+  local lift = t.lift or 0
+  local key = P.moveKey(bar.key, song.shift+lift)
   local spell, keyed = speller(key, bar.minor)
   local low = t.clef == "F" and 18 or 30                  -- the bottom line. Both clefs sound an octave below what is written
   local groups, length = groupsOf(bar)
@@ -119,7 +128,7 @@ local function engrave(song, t, b, show)
         it.ev = {notes={}}
         for i, n in ipairs(beat.notes) do
           local shown = n.harmonic and n.harmonic.type == "natural" and n.sound or n.base
-          it.ev.notes[i] = {n.string, n.fret, shown, source=n, held=n.tie}
+          it.ev.notes[i] = {n.string, n.fret, shown+lift, source=n, held=n.tie}
         end
       end
       items[#items+1] = it
@@ -161,11 +170,15 @@ local function engrave(song, t, b, show)
   end
   out.moments, out.width = moments, x+0.4
   out.high, out.low = 9, -1
+  local over = #voices > 0 and out.voices[1].tuplets and #out.voices[1].tuplets > 0 and 2.5 or 0
   for _, voice in ipairs(out.voices) do
     for _, it in ipairs(voice.items) do
       if it.heads then
         out.high = max(out.high, it.heads[#it.heads].pos+1, it.tip or 0)
         out.low = min(out.low, it.heads[1].pos-1, it.tip or 0)
+        local count = fingers(it)                         -- letters over the stems, or under those that point down
+        if count > 0 and below(it, #out.voices == 2) then out.low = min(out.low, (it.tip or it.heads[1].pos)-1-2.4*count)
+        elseif count > 0 then out.high = max(out.high, (it.stem == "up" and it.tip or it.heads[#it.heads].pos)+1+2.4*count+over) end
       end
     end
   end
@@ -349,6 +362,7 @@ local function drawBar(o, line, b, x, stretch, y, m)
           for _, p in ipairs({it.tip or it.heads[1].pos, it.heads[1].pos, it.heads[#it.heads].pos}) do
             far = up and min(far, py(p)-0.9*sp) or not up and max(far, py(p)+0.9*sp) or far
           end
+          if up then far = min(far, py(max(it.tip or 0, it.heads[#it.heads].pos))-(0.9+1.2*fingers(it))*sp) end
         end
       end
       local x1, x2 = a.x-0.1*sp, z.x+head+0.1*sp
@@ -384,6 +398,17 @@ local function drawBar(o, line, b, x, stretch, y, m)
           local g = beat.pick == "D" and "down" or "up"
           glyph(g, mid-widthOf(g)*0.42, over, c, 0.85) over = over-1.4*sp
         end
+        if fingers(it) > 0 then                           -- in the order of the notes, the highest on top
+          local under = below(it, two)
+          local fy = under and py(min(it.tip or 99, it.heads[1].pos))+0.9*sp or py(max(up and it.tip or 0, top))-0.9*sp
+          for k = 1, #it.heads do
+            local n = it.heads[under and #it.heads+1-k or k].source
+            if n and n.finger then
+              words(n.finger, mid+(up and it.beam and 0.3*sp or 0), fy, c, 1.5, ITALIC, "center")
+              fy = fy+(under and 1.2 or -1.2)*sp
+            end
+          end
+        end
         if beat.chordName then words(beat.chordName, it.x, y+m.names*sp, INK, 1.6, BOLD) end
         if beat.text and beat.text ~= o.titles[b] then
           local tx = max(line.wordsTo or 0, it.x)
@@ -402,7 +427,7 @@ local function drawBar(o, line, b, x, stretch, y, m)
           local gx = it.x-column*1.1*sp-(#it.graces-g+1)*1.7*sp-0.2*sp
           local topPos
           for _, n in ipairs(grace.notes) do
-            local pos, alter, letter = eng.place({n.string, n.fret, n.base})
+            local pos, alter, letter = eng.place({n.string, n.fret, n.base+(t.lift or 0)})
             topPos = max(topPos or -99, pos)
             glyph(n.dead and "xblack" or "black", gx, py(pos), c, 0.62)
             if alter ~= (eng.keyed[letter] or 0) then
@@ -601,6 +626,7 @@ local function lay(o, wide)
     while line.last < n and line.last-b < 5 do
       local i = line.last+1
       if o.view.bars[i].key ~= o.view.bars[b].key then break end
+      if bars[line.last].double and o.titles[i] then line.ends = true break end   -- a section after a double bar starts its own line
       local more = o.view.bars[i].width+(changed(i) and 2.8 or 0)
       if sum+more > wide-lead then break end
       sum, line.last = sum+more, i
@@ -608,7 +634,7 @@ local function lay(o, wide)
     line.sum = sum
     line.warn = line.last < n and changed(line.last+1)
     line.stretch = (wide-lead-(line.warn and 2.8 or 0))/sum
-    if line.last == n then line.stretch = min(line.stretch, 1.35) end
+    if line.last == n or line.ends then line.stretch = min(line.stretch, 1.35) end
     lines[#lines+1] = line
     b = line.last+1
   end
@@ -693,8 +719,9 @@ function P.draw(o, x, y, w, h)
   local want = o.lines or 2
   local bar = max(1, min(#song.bars, o.bar or 1))
   local lines, count, pad, now, first, final
-  for n = 1, want do                                      -- as large as shows all of a short loop, or else `want` lines
-    sp = min(h/(n*m.total), w/84)
+  local full, least = min(h/m.total, w/84), min(h/(want*m.total), w/84)
+  for step = 0, 6 do                                      -- as large as shows all of a short loop, or else `want` lines
+    sp = full*(least/full)^(step/6)
     count = max(1, floor(h/(m.total*sp)+0.01))
     pad = 1.2*sp
     local wide = (w-2*pad)/sp

@@ -75,6 +75,18 @@ local good, err = pcall(function()
   for _, n in ipairs(song.tracks[1].notes) do pitches[#pitches+1] = n.pitch end
   table.sort(pitches)
   assert(table.concat(pitches, " ") == "34 34 34 34 34 41 41 41", "pitches: "..table.concat(pitches, " "))
+  -- The same guitar in C standard, read as in E: the page keeps its key and notes at any pitch.
+  local own = xml:gsub("38 45 50 55 59 64", "36 41 46 51 55 60"):gsub("<Properties><Property name=\"Tuning", "<Transpose><Chromatic>-4</Chromatic><Octave>-1</Octave></Transpose>%0")
+    :gsub('(<Note id="0">.-</Properties>)', "%1<RightFingering>P</RightFingering>")
+    :gsub("<Voices>0 %-1", "<Voices>0 0")
+  local two = assert(L.read(own))
+  assert(two.tracks[1].bars[1].voices[1][1].notes[1].finger == "p", "right-hand finger")
+  assert(L.fit(two.tracks[1]) == 0, "already fits")
+  for _, by in ipairs({0, 3}) do
+    local t = L.build(two, {shift=by}).tracks[1]
+    assert(t.lift == 4-by and t.notes[1].pitch+t.lift == 40, "a transposed part should stay as written")
+    assert(#t.notes == 8, "a note in both voices should sound once, not "..#t.notes)
+  end
   gfx = setmetatable({x=0, y=0, measurestr=function(s) return #s*7, 14 end}, {__index=function() return function() return 1 end end})
   reaper = {time_precise=os.clock}
   local scroll = dofile(app.."coach/scroll.lua")({K={}})

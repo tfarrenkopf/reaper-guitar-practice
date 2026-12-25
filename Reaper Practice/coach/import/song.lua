@@ -7,9 +7,11 @@
 --   bar     num, den, key (sharps above 0, flats below), minor, section, open, close (times played),
 --           endings (bit 0 is ending 1), dirs (set of names such as DaCapoAlFine), feel, double
 --   track   name, program, bank, port, channel, channel2, volume 0-1, pan -1 to 1, mute, drums,
---           tuning (string 1, the highest, first), capo, bars {clef, voices {beats}}
+--           tuning (string 1, the highest, first), capo, bars {clef, voices {beats}},
+--           transpose (half-steps from what is written to what sounds, or 0)
 --   beat    value (4 is a quarter), dots, tn over td (tuplet), grace, dyn 1-8, notes, text, chord, ...
---   note    string and fret, or pitch; tie, dead, palm, ring, ghost, accent, bend, slides, harmonic, ...
+--   note    string and fret, or pitch; tie, dead, palm, ring, ghost, accent, bend, slides, harmonic,
+--           finger (right hand: p i m a c), ...
 local here = debug.getinfo(1, "S").source:match("^@(.*[/\\])") or ""
 local container = dofile(here.."container.lua")
 local readBinary, readGpif = dofile(here.."binary.lua"), dofile(here.."gpif.lua")
@@ -288,7 +290,7 @@ function L.build(raw, options)
           local set = {}
           for _, g in ipairs(p.graces or {}) do set[#set+1] = g end
           set[#set+1] = p.beat
-          p.beat.chordName = p.beat.chord and L.moveChord(p.beat.chord, shift, bar.key)
+          p.beat.chordName = p.beat.chord and ((t.transpose or 0) ~= 0 and p.beat.chord or L.moveChord(p.beat.chord, shift, bar.key))
           for _, beat in ipairs(set) do
             for _, n in ipairs(beat.notes) do
               local lane = n.string or n.pitch or 0
@@ -424,7 +426,9 @@ end
 function L.perform(song, raw, t, index)
   local out = {index=index, name=t.name ~= "" and t.name or L.programs[t.program] or "Track "..index, program=t.program, bank=t.bank or 0,
     channel=max(0, t.channel or 0)%16, port=t.port or 0, volume=t.volume, pan=max(-1, min(1, t.pan or 0)), mute=t.mute,
-    drums=t.drums, tuning=t.tuning, capo=t.capo or 0, family=family(t), notes={}, wheel={}, labels={}, programs={}, bars={}}
+    drums=t.drums, tuning=t.tuning, capo=t.capo or 0, family=family(t),
+    lift=(t.transpose or 0) ~= 0 and -t.transpose-song.shift or 0,   -- from what sounds to what the page shows. It stays as written at any pitch
+    notes={}, wheel={}, labels={}, programs={}, bars={}}
   if t.drums then out.channel = 9 elseif out.channel == 9 then out.channel = 0 end
   local second = t.channel2 and t.channel2 >= 0 and t.channel2%16 or out.channel+1
   if second == out.channel or second == 9 then second = (out.channel+1)%16 end
@@ -437,6 +441,7 @@ function L.perform(song, raw, t, index)
 
   local notes = out.notes
   local held, ringing = {}, {}                            -- the last event on each string, and those left to ring
+  local struck = {}                                       -- all events on each string, by time: two voices can share a string
   local program = t.program
 
   local function strike(n, beat, on, off, more)
@@ -447,9 +452,19 @@ function L.perform(song, raw, t, index)
     local ev = {qn=on, len=off-on, pitch=n.sound, vel=max(8, min(127, vel)), string=n.string, fret=n.fret, palm=n.palm, dead=n.dead}
     for k, v in pairs(more or {}) do ev[k] = v end
     local lane = n.string or n.sound
-    local before = held[lane]
+    local list = struck[lane] or {}
+    struck[lane] = list
+    local k = #list
+    while k > 0 and list[k].qn > on+EPS do k = k-1 end
+    local before, after = list[k], list[k+1]
+    if before and before.qn > on-EPS and before.pitch == ev.pitch then   -- written in both voices, but it is one note
+      before.len, before.vel = max(before.len, ev.len), max(before.vel, ev.vel)
+      return before
+    end
     if before and before.qn+before.len > on then before.len = max(0.02, on-before.qn) end
-    held[lane] = ev
+    if after then ev.len = min(ev.len, max(0.02, after.qn-on)) end
+    table.insert(list, k+1, ev)
+    held[lane] = list[#list]
     notes[#notes+1] = ev
     return ev
   end

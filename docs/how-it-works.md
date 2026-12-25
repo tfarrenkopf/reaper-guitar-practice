@@ -186,6 +186,10 @@ the same guitar.
   were built before stay as they are, and the coach says so when one no longer fits.
 - Recordings don't move.
 
+A Guitar Pro track can be written at another pitch than it sounds (`Transpose` in the file), such as a guitar in C standard that is read
+as if in E. `lift` in `song.lua` is the distance. The page, neck and chord names then stay as written at every pitch, like those of the levels.
+Right-hand letters (p i m a) stand over the notes. A note that two voices share is played once, and a section after a double bar starts a new line.
+
 Not carried over: lyrics, turns, mordents and rasgueados, effect settings and amp sounds, and the audio track of Guitar
 Pro 8 files. Drums and tracks without frets play, but have no sheet music. Only the upper staff of a two-staff track is drawn.
 

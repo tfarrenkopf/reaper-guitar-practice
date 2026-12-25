@@ -179,6 +179,8 @@ return function(xml, harmonic)
       for _, s in ipairs(t.staves) do
         s.other = s.tuning and first.tuning and (table.concat(s.tuning, " ") ~= table.concat(first.tuning, " ") or s.capo ~= first.capo)
       end
+      -- A part written at another pitch than it sounds, such as a guitar tuned down but read as in E standard.
+      t.transpose = not t.drums and number(node, "Transpose", "Chromatic") or 0
       t.tuning, t.capo = not t.drums and t.staves[1].tuning or nil, t.staves[1].capo
       raw.tracks[#raw.tracks+1] = t
     end
@@ -212,6 +214,7 @@ return function(xml, harmonic)
     n.ring = child(node, "LetRing") ~= none or nil
     n.ghost = word(node, "AntiAccent") ~= "" or nil
     n.vibrato = ({Slight=1, Wide=2})[word(node, "Vibrato")]
+    n.finger = ({P="p", I="i", M="m", A="a", C="c"})[word(node, "RightFingering")]
     local accent = number(node, "Accent") or 0
     n.staccato = accent&1 ~= 0 or nil
     n.accent = accent&4 ~= 0 and 2 or accent&8 ~= 0 and 1 or nil

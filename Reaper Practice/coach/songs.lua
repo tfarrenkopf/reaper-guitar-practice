@@ -686,13 +686,24 @@ local function tonic(bar)
 end
 local openNames = {}
 for pc = 0, 11 do openNames[pc] = L.noteName(pc) end
+local function openFor(t)
+  if (t.lift or 0) == 0 then return openNames end
+  local names = {}
+  for pc = 0, 11 do names[pc] = L.noteName(pc+t.lift) end
+  return names
+end
 local marks = {[-2]="bb", [-1]="b", [0]="", "#", "##"}
 local letters = {[0]="C","D","E","F","G","A","B"}
 local function namesFor(bar)
   local _, key = tonic(bar)
   local names = {}
-  local spell = page.speller(key, bar.minor)
-  for pc = 0, 11 do names[pc] = letters[spell[pc][1]]..marks[spell[pc][2]] end
+  local t = song().tracks[sg.part]
+  local lift = t and t.lift or 0                          -- the names are those on the page
+  local spell = page.speller(page.moveKey(key, lift), bar.minor)
+  for pc = 0, 11 do
+    local s = spell[(pc+lift)%12]
+    names[pc] = letters[s[1]]..marks[s[2]]
+  end
   return names
 end
 
@@ -713,7 +724,9 @@ local function events()
             local ev = at[id]
             if not ev then ev = {qn=qn, bar=b, notes={}, stop=qn} at[id] = ev t.events[#t.events+1] = ev end
             ev.stop = max(ev.stop, bar.qn+(p.off or p.at+p.len))
-            ev.notes[#ev.notes+1] = {n.string, n.fret, n.sound}
+            local twice = false                           -- a note written in both voices is played once
+            for _, m in ipairs(ev.notes) do twice = twice or m[1] == n.string and m[2] == n.fret end
+            if not twice then ev.notes[#ev.notes+1] = {n.string, n.fret, n.sound} end
             ev.short = ev.short or p.beat.chordName and fitText(p.beat.chordName, 56)
           end
         end
@@ -1479,7 +1492,7 @@ local function stage()
       local text = after and "Next  "..plain(describe(after, names))
       if text and K.measure(text)+K.measure(a)+70 < neckW then K.text(text, neckW-4, foot+5, "quiet", nil, "right") end
     else K.text("Playing from memory. Set Notes to All if you need a look.", 14, foot+5, "quiet") end
-    N.board({sec=sec, now=now, after=after, notes=sg.notes, accent="ember", tuning=t.open, names=names, openNames=openNames, root=(tonic(bar))},
+    N.board({sec=sec, now=now, after=after, notes=sg.notes, accent="ember", tuning=t.open, names=names, openNames=openFor(t), root=(tonic(bar))},
       12, foot+20, neckW-12, neckH-3-24)
     if sec.chords then
       local cx = 6+neckW+6
@@ -1500,7 +1513,8 @@ local function stage()
     local names = {}
     for i = #t.open, 1, -1 do names[#names+1] = L.noteName(t.open[i]) end
     local text = "Tuning, low to high: "..table.concat(names, " ")..".  "
-    if s.shift ~= 0 then text = text..fmt("The band sounds %s %s.", steps(s.shift), s.shift < 0 and "lower" or "higher")
+    if (t.lift or 0) ~= 0 then text = text..fmt("Written %s %s than it sounds.", steps(t.lift), t.lift > 0 and "higher" or "lower")
+    elseif s.shift ~= 0 then text = text..fmt("The band sounds %s %s.", steps(s.shift), s.shift < 0 and "lower" or "higher")
     else text = text..P.instrument(t)..", channel "..(t.channel+1).."." end
     K.text(fitText(text, width), 36, wy+13, "bone")
   end
